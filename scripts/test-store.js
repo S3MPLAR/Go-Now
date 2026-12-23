@@ -30,11 +30,16 @@ assert.equal(plain.date, T, 'default date is today');
 assert.equal(plain.notify, true, 'notify defaults to true');
 assert.equal(plain.recurrence, 'none', 'recurrence defaults to none');
 
-const undated = store.addTask({ title: 'B', notify: false, date: T, time: '10:00', recurrence: 'daily' });
-assert.equal(undated.date, null, 'no-notify has no date');
-assert.equal(undated.time, null, 'no-notify has no time');
-assert.equal(undated.notify, false, 'notify flag stored');
-assert.equal(undated.recurrence, 'none', 'no-notify has no recurrence');
+const undated = store.addTask({ title: 'B', date: null, time: '10:00', recurrence: 'daily' });
+assert.equal(undated.date, null, 'no-due task has no date');
+assert.equal(undated.time, null, 'no-due task has no time');
+assert.equal(undated.recurrence, 'none', 'no-due task has no recurrence');
+
+const muted = store.addTask({ title: 'B2', notify: false, date: T, time: '10:00', recurrence: 'daily' });
+assert.equal(muted.date, T, 'no-notify keeps date');
+assert.equal(muted.time, '10:00', 'no-notify keeps time');
+assert.equal(muted.notify, false, 'notify flag stored');
+assert.equal(muted.recurrence, 'daily', 'no-notify keeps recurrence');
 
 const timed = store.addTask({ title: 'C', date: T, time: '23:59', recurrence: 'weekly' });
 assert.equal(timed.date, T);
@@ -62,7 +67,8 @@ assert.equal(store.getTask(intervalTask.id).notifiedFor, null, 'interval change 
 const due = store.dueTasks(Date.now());
 const past = store.addTask({ title: 'past', date: '2020-01-01' });
 assert(!store.dueTasks(Date.now()).some((task) => task.id === past.id), 'old task not due');
-assert(!due.some((task) => task.id === undated.id), 'no-notify task never due');
+assert(!due.some((task) => task.id === undated.id), 'no-due task never due');
+assert(!due.some((task) => task.id === muted.id), 'no-notify task never due');
 
 const todayDue = store.addTask({ title: 'due', date: T, time: '00:01' });
 assert(store.dueTasks(Date.now()).some((task) => task.id === todayDue.id), 'task due today is reported');
@@ -138,7 +144,7 @@ store.setDone(catchup.id, false);
 const count = store.replaceTasks([
   { title: 'X', date: '2030-01-02', time: '08:15' },
   { title: '' },
-  { title: 'Y', notify: false }
+  { title: 'Y', date: null }
 ]);
 assert.equal(count, 2, 'replaceTasks skips empty titles');
 assert.equal(store.listTasks().length, 2, 'replaceTasks replaces the list');

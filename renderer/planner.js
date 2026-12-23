@@ -48,6 +48,9 @@ const importantToggle = document.getElementById('importantToggle');
 const noteInput = document.getElementById('noteInput');
 const noNotifyToggle = document.getElementById('noNotifyToggle');
 const noNotifyHint = document.getElementById('noNotifyHint');
+const noDueToggle = document.getElementById('noDueToggle');
+const noDueHint = document.getElementById('noDueHint');
+const IMPORTANT_TAG = 'важное';
 
 function growNote() {
   noteInput.style.height = 'auto';
@@ -480,7 +483,10 @@ function buildDayRow(task, options = {}) {
   flag.textContent = '!';
   flag.addEventListener('click', async () => {
     flag.disabled = true;
-    await api.updateTask(task.id, { important: !task.important });
+    const next = !task.important;
+    const tags = (Array.isArray(task.tags) ? task.tags : []).filter((tag) => tag.toLowerCase() !== IMPORTANT_TAG);
+    if (next && tags.length < 5) tags.push(IMPORTANT_TAG);
+    await api.updateTask(task.id, { important: next, tags });
     refresh();
   });
 
@@ -886,14 +892,52 @@ purgeArchiveBtn.addEventListener('click', async () => {
   await refresh();
 });
 
+function setToggleButton(button, active) {
+  if (!button) return;
+  button.classList.toggle('active', active);
+  button.setAttribute('aria-pressed', active ? 'true' : 'false');
+}
+
+function getToggleButton(button) {
+  return !!button && button.classList.contains('active');
+}
+
 function setNoNotifyUi(noNotify) {
-  noNotifyToggle.checked = noNotify;
-  dateInput.disabled = noNotify;
-  timeInput.disabled = noNotify;
-  repeatInput.disabled = noNotify;
-  repeatBtn.disabled = noNotify;
-  repeatInterval.disabled = noNotify;
+  setToggleButton(noNotifyToggle, noNotify);
   noNotifyHint.hidden = !noNotify;
+}
+
+function setNoDueUi(noDue) {
+  setToggleButton(noDueToggle, noDue);
+  dateInput.disabled = noDue;
+  timeInput.disabled = noDue;
+  repeatInput.disabled = noDue;
+  repeatBtn.disabled = noDue;
+  repeatInterval.disabled = noDue;
+  noDueHint.hidden = !noDue;
+}
+
+function setImportantUi(important) {
+  setToggleButton(importantToggle, important);
+  if (important) ensureImportantTag();
+  else removeImportantTag();
+}
+
+function hasImportantTag() {
+  return parseTags(tagsInput.value).some((tag) => tag.toLowerCase() === IMPORTANT_TAG);
+}
+
+function ensureImportantTag() {
+  const tags = parseTags(tagsInput.value);
+  if (tags.some((tag) => tag.toLowerCase() === IMPORTANT_TAG)) return;
+  if (tags.length >= 5) return;
+  tags.push(IMPORTANT_TAG);
+  tagsInput.value = tags.join(', ');
+}
+
+function removeImportantTag() {
+  const tags = parseTags(tagsInput.value).filter((tag) => tag.toLowerCase() !== IMPORTANT_TAG);
+  tagsInput.value = tags.join(', ');
 }
 
 const RECURRENCE_VALUES = ['none', 'daily', 'weekly', 'monthly', 'weekdays', 'everyN'];
@@ -943,11 +987,12 @@ function startEdit(task) {
   cancelEdit.hidden = false;
   titleInput.value = task.title;
   setNoNotifyUi(task.notify === false);
+  setNoDueUi(!task.date);
   ppPicker.set(dateInput, task.date || '');
   ppPicker.set(timeInput, task.time || '');
   setRepeat(task.recurrence || 'none', task.recurrenceInterval || 2);
-  importantToggle.checked = !!task.important;
   tagsInput.value = (task.tags || []).join(', ');
+  setImportantUi(!!task.important || hasImportantTag());
   noteInput.value = task.note || '';
   growNote();
   titleInput.focus();
@@ -962,10 +1007,11 @@ function resetAddMode(clear) {
   if (clear) {
     titleInput.value = '';
     tagsInput.value = '';
-    importantToggle.checked = false;
+    setImportantUi(false);
     noteInput.value = '';
     growNote();
     setNoNotifyUi(false);
+    setNoDueUi(false);
     ppPicker.set(dateInput, todayString());
     ppPicker.set(timeInput, '');
     setRepeat('none');
@@ -981,22 +1027,24 @@ addForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const title = titleInput.value.trim();
   if (!title) return;
-  const noNotify = noNotifyToggle.checked;
-  const important = importantToggle.checked;
+  const noNotify = getToggleButton(noNotifyToggle);
+  const noDue = getToggleButton(noDueToggle);
+  const important = getToggleButton(importantToggle) || hasImportantTag();
   const tags = parseTags(tagsInput.value);
-  const payload = noNotify
-    ? { title, date: null, time: null, recurrence: 'none', recurrenceInterval: null, notify: false, note: noteInput.value.trim(), important, tags }
-    : {
-        title,
-        date: ppPicker.get(dateInput) || todayString(),
-        time: ppPicker.get(timeInput) || null,
-        recurrence: repeatInput.value,
-        recurrenceInterval: repeatInput.value === 'everyN' ? Number(repeatInterval.value) : null,
-        notify: true,
-        note: noteInput.value.trim(),
-        important,
-        tags
-      };
+  if (important && !tags.some((tag) => tag.toLowerCase() === IMPORTANT_TAG) && tags.length < 5) {
+    tags.push(IMPORTANT_TAG);
+  }
+  const payload = {
+    title,
+    date: noDue ? null : ppPicker.get(dateInput) || todayString(),
+    time: noDue ? null : ppPicker.get(timeInput) || null,
+    recurrence: noDue ? 'none' : repeatInput.value,
+    recurrenceInterval: noDue || repeatInput.value !== 'everyN' ? null : Number(repeatInterval.value),
+    notify: !noNotify,
+    note: noteInput.value.trim(),
+    important,
+    tags
+  };
   const wasEditing = !!editingId;
   if (!wasEditing && payload.date) {
     const next = nextOrderFor(payload.date);
@@ -1014,12 +1062,21 @@ addForm.addEventListener('submit', async (event) => {
   render();
 });
 
-noNotifyToggle.addEventListener('change', () => {
-  const noNotify = noNotifyToggle.checked;
-  dateInput.disabled = noNotify;
-  timeInput.disabled = noNotify;
-  repeatInput.disabled = noNotify;
-  noNotifyHint.hidden = !noNotify;
+noNotifyToggle.addEventListener('click', () => {
+  setNoNotifyUi(!getToggleButton(noNotifyToggle));
+});
+
+noDueToggle.addEventListener('click', () => {
+  setNoDueUi(!getToggleButton(noDueToggle));
+});
+
+importantToggle.addEventListener('click', () => {
+  setImportantUi(!getToggleButton(importantToggle));
+});
+
+tagsInput.addEventListener('input', () => {
+  const has = hasImportantTag();
+  if (has !== getToggleButton(importantToggle)) setToggleButton(importantToggle, has);
 });
 
 addForm.addEventListener('keydown', (event) => {

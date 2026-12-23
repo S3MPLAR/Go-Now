@@ -22540,7 +22540,7 @@ function normalizeNewTask(input) {
   const title = String(input.title || "").trim().slice(0, 140);
   if (!title) throw new Error("title required");
   const notify = input.notify !== false;
-  const date4 = notify ? isDateString(input.date) ? input.date : todayString() : null;
+  const date4 = isDateString(input.date) ? input.date : input.date === null ? null : todayString();
   const recurrence2 = date4 && RECURRENCES.has(input.recurrence) ? input.recurrence : "none";
   const recurrenceInterval = recurrence2 === "everyN" ? normalizeInterval(input.recurrenceInterval) : null;
   const recurrenceDay = recurrence2 === "monthly" ? normalizeRecurrenceDay(input.recurrenceDay, date4) : null;
@@ -22603,7 +22603,7 @@ function applyUpdate(task, input) {
   if (!title) throw new Error("title required");
   const notify = input.notify !== void 0 ? input.notify !== false : task.notify !== false;
   const dateRaw = input.date !== void 0 ? input.date : task.date;
-  const date4 = notify ? isDateString(dateRaw) ? dateRaw : todayString() : null;
+  const date4 = dateRaw === null ? null : isDateString(dateRaw) ? dateRaw : todayString();
   const timeRaw = input.time !== void 0 ? input.time : task.time;
   const time3 = date4 && isTimeString(timeRaw) ? timeRaw : null;
   const recurrence2 = date4 ? RECURRENCES.has(input.recurrence) ? input.recurrence : RECURRENCES.has(task.recurrence) ? task.recurrence : "none" : "none";
@@ -22788,7 +22788,7 @@ var taskFields = {
   recurrence: recurrence.optional(),
   recurrenceInterval: number2().optional().describe("Interval in days for recurrence=everyN (2-365)"),
   recurrenceDay: number2().optional().describe("Anchor day 1-31 for monthly recurrence"),
-  notify: boolean2().optional().describe("false = no date/time and no reminders"),
+  notify: boolean2().optional().describe("false = no reminder sound (date/time stay)"),
   important: boolean2().optional().describe("Mark the task as important"),
   tags: array(string2()).optional().describe("Up to 5 tags")
 };
@@ -22850,7 +22850,7 @@ function registerTools(server) {
   server.registerTool(
     "add_task",
     {
-      description: "Add a task to Go, Now!. Set notify=false to create an undated task with no deadline and no reminders.",
+      description: "Add a task to Go, Now!. Pass date=null for a task without a deadline; notify=false only mutes the reminder.",
       inputSchema: addTaskSchema
     },
     async (args) => textResult(await addTask(args))

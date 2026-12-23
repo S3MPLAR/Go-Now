@@ -30,7 +30,7 @@ const SOUND_MAX_BYTES = 5 * 1024 * 1024;
 const MAX_CUSTOM_SOUNDS = 5;
 const DEFAULT_SOUND_VOLUME = 80;
 const QUICK_WIDTH = 620;
-const QUICK_HEIGHT = 190;
+const QUICK_HEIGHT = 220;
 const WIDGET_WIDTH = 320;
 const WIDGET_HEIGHT = 440;
 const WIDGET_MIN_WIDTH = 260;
@@ -122,7 +122,12 @@ const MAIN_STRINGS = {
     importModeMessage: 'Заменить текущий список задач или добавить задачи из файла?',
     importReplace: 'Заменить',
     importMerge: 'Добавить',
-    cancel: 'Отмена'
+    cancel: 'Отмена',
+    updateTitle: 'Обновление готово',
+    updateDetail: 'Версия {version} загружена. Перезапустить приложение сейчас?',
+    updateRestart: 'Перезапустить',
+    updateLater: 'Позже',
+    checkUpdates: 'Проверить обновления'
   },
   en: {
     openPlanner: 'Open planner',
@@ -152,7 +157,12 @@ const MAIN_STRINGS = {
     importModeMessage: 'Replace the current task list or add tasks from the file?',
     importReplace: 'Replace',
     importMerge: 'Merge',
-    cancel: 'Cancel'
+    cancel: 'Cancel',
+    updateTitle: 'Update ready',
+    updateDetail: 'Version {version} has been downloaded. Restart the app now?',
+    updateRestart: 'Restart',
+    updateLater: 'Later',
+    checkUpdates: 'Check for updates'
   }
 };
 
@@ -290,6 +300,8 @@ let reminderHideTimer = null;
 let bridgeServer = null;
 let bridgeEndpointPath = null;
 let hotkeyRegistered = false;
+let autoUpdater = null;
+let updatePromptOpen = false;
 const reminderQueue = [];
 
 if (process.platform === 'win32') app.setAppUserModelId('com.gonow.app');
@@ -437,6 +449,7 @@ function init() {
     }, 25000);
   } else {
     startReminderLoop();
+    setupAutoUpdater();
     if (DEBUG && process.env.PP_CRASHTEST === '1') {
       setTimeout(() => {
         if (plannerWin && !plannerWin.isDestroyed()) {
@@ -2061,6 +2074,78 @@ function createApplicationMenu() {
   Menu.setApplicationMenu(menu);
 }
 
+function setupAutoUpdater() {
+  if (!app.isPackaged || SMOKE) return;
+  if (process.platform === 'linux' && !process.env.APPIMAGE) return;
+  try {
+    autoUpdater = require('electron-updater').autoUpdater;
+  } catch (err) {
+    debugLog(`updater unavailable: ${err.message}`);
+    return;
+  }
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.logger = {
+    info: (msg) => debugLog(`updater info: ${msg}`),
+    warn: (msg) => debugLog(`updater warn: ${msg}`),
+    error: (msg) => debugLog(`updater error: ${msg}`),
+    debug: (msg) => debugLog(`updater debug: ${msg}`)
+  };
+  autoUpdater.on('error', (err) => {
+    debugLog(`updater error: ${err && err.message ? err.message : err}`);
+  });
+  autoUpdater.on('checking-for-update', () => debugLog('updater checking'));
+  autoUpdater.on('update-available', (info) => debugLog(`updater available ${info && info.version}`));
+  autoUpdater.on('update-not-available', () => debugLog('updater not available'));
+  autoUpdater.on('download-progress', (progress) => {
+    debugLog(`updater progress ${Math.round((progress && progress.percent) || 0)}%`);
+  });
+  autoUpdater.on('update-downloaded', (info) => {
+    promptUpdateInstall(info);
+  });
+  refreshTrayMenu();
+  setTimeout(runUpdateCheck, 8000);
+  setInterval(runUpdateCheck, 6 * 60 * 60 * 1000);
+}
+
+function runUpdateCheck() {
+  if (!autoUpdater) return;
+  autoUpdater.checkForUpdates().catch((err) => {
+    debugLog(`update check failed: ${err && err.message ? err.message : err}`);
+  });
+}
+
+async function promptUpdateInstall(info) {
+  if (updatePromptOpen || quitting) return;
+  updatePromptOpen = true;
+  const version = (info && info.version) || '';
+  try {
+    const result = await dialog.showMessageBox({
+      type: 'info',
+      title: 'Go, Now!',
+      message: tr('updateTitle'),
+      detail: tr('updateDetail', { version }),
+      buttons: [tr('updateRestart'), tr('updateLater')],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true
+    });
+    if (result.response === 0) {
+      quitting = true;
+      try {
+        store.saveNow();
+      } catch (err) {
+        debugLog(`update save failed: ${err.message}`);
+      }
+      autoUpdater.quitAndInstall(false, true);
+    }
+  } catch (err) {
+    debugLog(`update prompt failed: ${err.message}`);
+  } finally {
+    updatePromptOpen = false;
+  }
+}
+
 function createTray() {
   try {
     const icon = nativeImage.createFromPath(platform.trayIconPath());
@@ -2108,6 +2193,10 @@ function refreshTrayMenu() {
         applyAutostart(item.checked);
       }
     },
+    ...(autoUpdater ? [{
+      label: tr('checkUpdates'),
+      click: () => runUpdateCheck()
+    }] : []),
     { type: 'separator' },
     {
       label: tr('quit'),

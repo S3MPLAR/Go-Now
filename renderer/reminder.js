@@ -159,6 +159,14 @@ async function playNotificationSound(task) {
 document.getElementById('btnDone').addEventListener('click', () => act('done'));
 document.getElementById('btnSnooze').addEventListener('click', () => act('snooze'));
 
+if (card) {
+  card.addEventListener('dblclick', (event) => {
+    if (acting) return;
+    if (event.target.closest('button, a')) return;
+    api.openPlanner();
+  });
+}
+
 api.onReminderShow((task) => {
   if (!task) return;
   render(task, true);

@@ -26,7 +26,7 @@ const taskFields = {
   recurrence: recurrence.optional(),
   recurrenceInterval: z.number().optional().describe('Interval in days for recurrence=everyN (2-365)'),
   recurrenceDay: z.number().optional().describe('Anchor day 1-31 for monthly recurrence'),
-  notify: z.boolean().optional().describe('false = no date/time and no reminders'),
+  notify: z.boolean().optional().describe('false = no reminder sound (date/time stay)'),
   important: z.boolean().optional().describe('Mark the task as important'),
   tags: z.array(z.string()).optional().describe('Up to 5 tags')
 };
@@ -102,7 +102,7 @@ function registerTools(server: McpServer): void {
     'add_task',
     {
       description:
-        'Add a task to Go, Now!. Set notify=false to create an undated task with no deadline and no reminders.',
+        'Add a task to Go, Now!. Pass date=null for a task without a deadline; notify=false only mutes the reminder.',
       inputSchema: addTaskSchema
     },
     async (args) => textResult(await addTask(args))

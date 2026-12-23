@@ -94,6 +94,10 @@ function render() {
 function buildRow(task, options = {}) {
   const li = document.createElement('li');
   li.className = task.done ? 'task done' : 'task';
+  li.addEventListener('dblclick', (event) => {
+    if (event.target.closest('button')) return;
+    api.openPlanner();
+  });
 
   const check = document.createElement('button');
   check.className = task.done ? 'checkbox checked' : 'checkbox';

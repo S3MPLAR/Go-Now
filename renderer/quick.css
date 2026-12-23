@@ -97,3 +97,45 @@ body {
   font-size: 12px;
   color: var(--ink-soft);
 }
+
+.quick-flags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quick-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 2px solid var(--line);
+  background: var(--panel);
+  box-shadow: 2px 2px 0 var(--shadow);
+  color: var(--ink-soft);
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+
+.quick-flag svg {
+  width: 18px;
+  height: 14px;
+  display: block;
+}
+
+.quick-flag:hover {
+  background: var(--peach);
+  color: var(--ink);
+}
+
+.quick-flag.active {
+  background: var(--pink);
+  color: var(--on-accent);
+}
+
+.quick-chip.no-notify {
+  background: var(--bg);
+  color: var(--ink-soft);
+}

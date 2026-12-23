@@ -2,7 +2,7 @@
   "name": "gonow",
   "productName": "Go, Now!",
   "desktopName": "gonow.desktop",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Pixel task planner with a desktop widget, reminders and MCP integration",
   "main": "main.js",
   "scripts": {
@@ -44,6 +44,13 @@
       "output": "dist",
       "buildResources": "build"
     },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "S3MPLAR",
+        "repo": "Go-Now"
+      }
+    ],
     "files": [
       "main.js",
       "preload.js",
@@ -160,6 +167,7 @@
     "zod": "^4.6.7"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "koffi": "^3.3.7"
   }
 }

@@ -4,8 +4,15 @@
   const input = document.getElementById('quickInput');
   const preview = document.getElementById('quickPreview');
   const hint = document.getElementById('quickHint');
+  const noNotifyBtn = document.getElementById('quickNoNotify');
 
   let parsed = { title: '', date: null, time: null, tags: [], important: false, notify: true };
+  let noNotify = false;
+
+  function syncNoNotify() {
+    noNotifyBtn.classList.toggle('active', noNotify);
+    noNotifyBtn.setAttribute('aria-pressed', noNotify ? 'true' : 'false');
+  }
 
   function pad(value) {
     return String(value).padStart(2, '0');
@@ -48,6 +55,7 @@
         : t(`rec.${parsed.recurrence}`);
       chips.push({ text: label, cls: 'repeat' });
     }
+    if (noNotify) chips.push({ text: t('quick.noNotify'), cls: 'no-notify' });
     if (parsed.important) chips.push({ text: t('quick.important'), cls: 'important' });
     for (const tag of parsed.tags) chips.push({ text: `#${tag}`, cls: 'tag' });
 
@@ -75,15 +83,24 @@
       time: parsed.notify ? parsed.time : null,
       recurrence: parsed.recurrence,
       recurrenceInterval: parsed.recurrenceInterval,
-      notify: parsed.notify,
+      notify: parsed.notify && !noNotify,
       note: '',
       important: parsed.important,
       tags: parsed.tags
     });
     input.value = '';
+    noNotify = false;
+    syncNoNotify();
     render();
     api.hideQuick();
   }
+
+  noNotifyBtn.addEventListener('click', () => {
+    noNotify = !noNotify;
+    syncNoNotify();
+    render();
+    input.focus();
+  });
 
   input.addEventListener('input', render);
   input.addEventListener('keydown', (event) => {
@@ -98,6 +115,8 @@
 
   api.onQuickShow(() => {
     input.value = '';
+    noNotify = false;
+    syncNoNotify();
     render();
     input.focus();
   });

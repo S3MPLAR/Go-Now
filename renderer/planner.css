@@ -414,6 +414,58 @@ body {
   color: var(--on-accent);
 }
 
+.flag-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.flag-toggle {
+  width: 34px;
+  height: 30px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--line);
+  background: var(--panel);
+  box-shadow: 2px 2px 0 var(--shadow);
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.flag-toggle svg {
+  width: 20px;
+  height: 16px;
+  display: block;
+}
+
+.flag-toggle.important svg {
+  width: 16px;
+  height: 16px;
+}
+
+.flag-toggle:hover {
+  background: var(--peach);
+  color: var(--ink);
+}
+
+.flag-toggle.active {
+  background: var(--pink);
+  color: var(--on-accent);
+}
+
+.flag-toggle.important.active {
+  background: var(--rose);
+  color: var(--on-accent);
+}
+
+.flag-toggle.no-due.active {
+  background: var(--peach-deep);
+  color: var(--ink);
+}
+
 .task-tags {
   display: inline-flex;
   flex-wrap: wrap;

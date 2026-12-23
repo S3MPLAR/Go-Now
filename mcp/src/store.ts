@@ -134,7 +134,7 @@ export function normalizeNewTask(input: Record<string, any>): TaskRecord {
   const title = String(input.title || '').trim().slice(0, 140);
   if (!title) throw new Error('title required');
   const notify = input.notify !== false;
-  const date = notify ? (isDateString(input.date) ? input.date : todayString()) : null;
+  const date = isDateString(input.date) ? input.date : (input.date === null ? null : todayString());
   const recurrence = date && RECURRENCES.has(input.recurrence) ? input.recurrence : 'none';
   const recurrenceInterval = recurrence === 'everyN' ? normalizeInterval(input.recurrenceInterval) : null;
   const recurrenceDay = recurrence === 'monthly' ? normalizeRecurrenceDay(input.recurrenceDay, date) : null;
@@ -200,7 +200,7 @@ function applyUpdate(task: TaskRecord, input: Record<string, any>): void {
   if (!title) throw new Error('title required');
   const notify = input.notify !== undefined ? input.notify !== false : task.notify !== false;
   const dateRaw = input.date !== undefined ? input.date : task.date;
-  const date = notify ? (isDateString(dateRaw) ? dateRaw : todayString()) : null;
+  const date = dateRaw === null ? null : (isDateString(dateRaw) ? dateRaw : todayString());
   const timeRaw = input.time !== undefined ? input.time : task.time;
   const time = date && isTimeString(timeRaw) ? timeRaw : null;
   const recurrence = date

@@ -489,10 +489,20 @@
     field.className = `picker-field ${kind}`;
     input.parentNode.insertBefore(field, input);
     field.appendChild(input);
-    input.addEventListener('click', () => open(input, kind));
+    input.addEventListener('click', () => {
+      if (active && active.kind === kind && active.input === input) {
+        close();
+        return;
+      }
+      open(input, kind);
+    });
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
+        if (active && active.kind === kind && active.input === input) {
+          close();
+          return;
+        }
         open(input, kind);
       }
     });

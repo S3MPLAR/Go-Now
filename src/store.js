@@ -281,7 +281,7 @@ class Store {
     const title = String(input.title || '').trim().slice(0, 140);
     if (!title) throw new Error('title required');
     const notify = input.notify !== false;
-    const date = notify ? (isDateString(input.date) ? input.date : todayString()) : null;
+    const date = isDateString(input.date) ? input.date : (input.date === null ? null : todayString());
     const recurrence = date && RECURRENCES.has(input.recurrence) ? input.recurrence : 'none';
     const recurrenceInterval = recurrence === 'everyN' ? normalizeInterval(input.recurrenceInterval) : null;
     const recurrenceDay = recurrence === 'monthly' ? normalizeRecurrenceDay(input.recurrenceDay, date) : null;
@@ -321,7 +321,7 @@ class Store {
     if (!title) return null;
     const notify = input.notify !== undefined ? input.notify !== false : task.notify !== false;
     const dateRaw = input.date !== undefined ? input.date : task.date;
-    const date = notify ? (isDateString(dateRaw) ? dateRaw : todayString()) : null;
+    const date = dateRaw === null ? null : (isDateString(dateRaw) ? dateRaw : todayString());
     const timeRaw = input.time !== undefined ? input.time : task.time;
     const time = date && isTimeString(timeRaw) ? timeRaw : null;
     const recurrence = date
@@ -472,7 +472,7 @@ class Store {
     const title = String(snapshot.title || '').trim().slice(0, 140);
     if (!title) return null;
     const notify = snapshot.notify !== false;
-    const date = notify ? (isDateString(snapshot.date) ? snapshot.date : todayString()) : null;
+    const date = isDateString(snapshot.date) ? snapshot.date : (snapshot.date === null ? null : todayString());
     const recurrence = date && RECURRENCES.has(snapshot.recurrence) ? snapshot.recurrence : 'none';
     const recurrenceInterval = recurrence === 'everyN' ? normalizeInterval(snapshot.recurrenceInterval) : null;
     const recurrenceDay = recurrence === 'monthly' ? normalizeRecurrenceDay(snapshot.recurrenceDay, date) : null;
@@ -727,7 +727,7 @@ function normalizeImportedTask(raw) {
   const title = String(raw.title || '').trim().slice(0, 140);
   if (!title) return null;
   const notify = raw.notify !== false;
-  const date = notify ? (isDateString(raw.date) ? raw.date : todayString()) : null;
+  const date = isDateString(raw.date) ? raw.date : (raw.date === null ? null : todayString());
   const recurrence = date && RECURRENCES.has(raw.recurrence) ? raw.recurrence : 'none';
   const recurrenceInterval = recurrence === 'everyN' ? normalizeInterval(raw.recurrenceInterval) : null;
   const recurrenceDay = recurrence === 'monthly' ? normalizeRecurrenceDay(raw.recurrenceDay, date) : null;

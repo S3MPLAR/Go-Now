@@ -4,7 +4,7 @@ A pixel-art task planner with a desktop widget for Windows.
 Retro pixel graphics, six color themes, Russian and English UI, local-only data,
 and optional AI-assistant integration via MCP.
 
-Version 2.1.0 · Windows 10/11, macOS, Linux (x64) · MIT
+Version 2.2.0 · Windows 10/11, macOS, Linux (x64) · MIT
 
 Support the project: [Boosty](https://boosty.to/anc/donate)
 
@@ -14,8 +14,8 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
   wallpaper WorkerW layer); on macOS and Linux it is a floating desktop window,
   managed from the tray, with an optional "Always on top". Today's tasks, pixel
   checkboxes with strikethrough, quick add, drag by the header, resize from the
-  bottom-right corner (position and size are saved), double-click the header to
-  open the planner.
+  bottom-right corner (position and size are saved), double-click the header or a
+  task to open the planner.
 - **Planner window** — day and week views, date navigation, tasks with date,
   time, repeat and note, deletion. Full-screen / restore-window button.
 - **Growing note field** — the note input expands as you type so the whole text
@@ -35,8 +35,8 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
   a taken combination shows an error.
 - **Quick add** — `Ctrl+Alt+Space` from anywhere: a mini window near the cursor
   understands "tomorrow", "on Monday", "in 3 days", `15:00`, "9 pm", `15.11`,
-  `#tags`, `!` (important) and "no date". Chips preview the parse before saving,
-  Enter adds, Esc closes.
+  `#tags`, `!` (important) and "no date". The "No reminder" button mutes the
+  reminder sound. Chips preview the parse before saving, Enter adds, Esc closes.
 - **Search and filters** — search across titles, notes and tags on all dates,
   results grouped by day; filters All / Active / Done / Archive and a tag filter.
   Completed tasks can be archived with one button, restored, or deleted forever;
@@ -54,9 +54,10 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
 - **Data safety** — atomic file writes, daily backups in `backups/` (7 kept),
   recovery from `.bak` on corrupt JSON, and optional auto-archiving of completed
   tasks (off by default). The Folder button opens the data directory.
-- **No due date / no reminder** — the "No reminder" flag in the planner and the
-  widget's quick add puts a task into the "No due date" section with no date,
-  deadline or reminders.
+- **Task flags** — in the planner form: "zzz" (no reminder: the date is kept,
+  the reminder sound is muted), "!" (important tag and priority), and the snail
+  icon (no due date: no date, time or repeat — the task goes to "No due date").
+  Quick add also has a "No reminder" button.
 - **Incomplete tasks** — unfinished tasks with a past date are kept in an
   "Incomplete" section (widget and planner) with the due date and a "Move to
   today" button.
@@ -70,7 +71,9 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
   task creates the next one. Unchecking removes the auto-created copy.
 - **Reminders** — a compact popup with a configurable notification sound: task
   title, note, clickable links. "Done" and "+10 min" buttons, auto-snooze after
-  a minute.
+  a minute; double-click the card to open the planner.
+- **Auto-update** — checks GitHub Releases on launch and every 6 hours, downloads
+  in the background and offers a restart; "Check for updates" is in the tray menu.
 - **Tray and autostart** — the app minimizes to the tray; autostart with Windows
   (enabled after installation).
 - **Themes** — six palettes: Peach (default), Mint, Sky, Lavender, Night and
@@ -99,18 +102,18 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
 ## Installation
 
 **Windows 10/11 (x64)**
-1. Download `gonow-2.1.0-setup.exe` (installer) or `gonow-2.1.0-portable.exe`
+1. Download `gonow-2.2.0-setup.exe` (installer) or `gonow-2.2.0-portable.exe`
    (portable, no installation).
 2. Run it. The installer installs per-user (no administrator rights) and creates
    desktop and Start menu shortcuts.
 3. The planner opens on first launch and the widget appears on the desktop.
 
 **Linux (x64)**
-- AppImage: `chmod +x gonow-2.1.0-linux-x86_64.AppImage`, then run it.
-- Debian/Ubuntu: `sudo apt install ./gonow-2.1.0-linux-amd64.deb`.
+- AppImage: `chmod +x gonow-2.2.0-linux-x86_64.AppImage`, then run it.
+- Debian/Ubuntu: `sudo apt install ./gonow-2.2.0-linux-amd64.deb`.
 
 **macOS (x64, unsigned)**
-- `gonow-2.1.0-mac-x64.dmg` or `.zip`.
+- `gonow-2.2.0-mac-x64.dmg` or `.zip`.
 - Gatekeeper may block the first launch: right-click `Go, Now!.app` → Open, or
   run `xattr -cr "/Applications/Go, Now!.app"`.
 
