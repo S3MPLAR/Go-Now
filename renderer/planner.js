@@ -75,6 +75,8 @@ const cleanupSelect = document.getElementById('cleanupSelect');
 const cleanupHint = document.getElementById('cleanupHint');
 const dataHint = document.getElementById('dataHint');
 const appVersion = document.getElementById('appVersion');
+const updateBtn = document.getElementById('updateBtn');
+const updateHint = document.getElementById('updateHint');
 const mcpBtn = document.getElementById('mcpBtn');
 const paletteOverlay = document.getElementById('paletteOverlay');
 const paletteInput = document.getElementById('paletteInput');
@@ -132,6 +134,10 @@ let toastTimer = null;
 let toastAction = null;
 let knownTags = [];
 let hiddenTags = [];
+let refreshInFlight = null;
+let refreshAgain = false;
+let refreshPendingHidden = false;
+let lastUpdateState = null;
 
 function hideToast() {
   clearTimeout(toastTimer);
@@ -219,17 +225,34 @@ function tasksFor(dateStr) {
 }
 
 async function refresh() {
-  const [tasks, archived, hidden] = await Promise.all([
-    api.listTasks(),
-    api.listArchived(),
-    api.getHiddenTags()
-  ]);
-  allTasks = tasks;
-  archivedTasks = archived;
-  hiddenTags = hidden;
-  collectTags();
-  renderStats();
-  render();
+  if (document.hidden) {
+    refreshPendingHidden = true;
+    return;
+  }
+  if (refreshInFlight) {
+    refreshAgain = true;
+    return refreshInFlight;
+  }
+  refreshInFlight = (async () => {
+    const snapshot = await api.getState();
+    allTasks = Array.isArray(snapshot.tasks) ? snapshot.tasks : [];
+    archivedTasks = Array.isArray(snapshot.archived) ? snapshot.archived : [];
+    hiddenTags = Array.isArray(snapshot.hiddenTags) ? snapshot.hiddenTags : [];
+    collectTags();
+    renderStats();
+    render();
+  })();
+  try {
+    await refreshInFlight;
+  } catch (err) {
+    console.error('[planner] refresh failed:', err && err.message ? err.message : err);
+  } finally {
+    refreshInFlight = null;
+    if (refreshAgain) {
+      refreshAgain = false;
+      refresh();
+    }
+  }
 }
 
 function doneDateKey(task) {
@@ -300,7 +323,61 @@ function isSearchActive() {
   return !!searchQuery.trim() || !!activeTag || searchFilter !== 'all';
 }
 
+function captureViewState() {
+  const active = document.activeElement;
+  let focusTaskId = null;
+  let focusClass = null;
+  if (active && active.closest) {
+    const row = active.closest('[data-id]');
+    if (row) focusTaskId = row.dataset.id || null;
+    if (active.classList) {
+      focusClass = ['checkbox', 'flag-btn', 'edit-btn', 'del-btn', 'restore-btn', 'move-btn', 'tag-chip']
+        .find((name) => active.classList.contains(name)) || null;
+    }
+  }
+  return {
+    activeId: active && active.id ? active.id : null,
+    focusTaskId,
+    focusClass,
+    scroll: {
+      dayList: dayList.scrollTop,
+      overdueList: overdueList.scrollTop,
+      noDueList: noDueList.scrollTop,
+      searchResults: searchResults.scrollTop,
+      searchView: searchView.scrollTop,
+      dayView: dayView.scrollTop,
+      weekGrid: weekGrid.scrollTop
+    }
+  };
+}
+
+function restoreViewState(state) {
+  if (!state) return;
+  dayList.scrollTop = state.scroll.dayList;
+  overdueList.scrollTop = state.scroll.overdueList;
+  noDueList.scrollTop = state.scroll.noDueList;
+  searchResults.scrollTop = state.scroll.searchResults;
+  searchView.scrollTop = state.scroll.searchView;
+  dayView.scrollTop = state.scroll.dayView;
+  weekGrid.scrollTop = state.scroll.weekGrid;
+  if (state.activeId) {
+    const byId = document.getElementById(state.activeId);
+    if (byId && typeof byId.focus === 'function') {
+      byId.focus({ preventScroll: true });
+      return;
+    }
+  }
+  if (state.focusTaskId) {
+    const row = Array.from(document.querySelectorAll('[data-id]')).find((element) => element.dataset.id === state.focusTaskId);
+    if (row) {
+      const target = state.focusClass ? row.querySelector(`.${state.focusClass}`) : row;
+      if (target && typeof target.focus === 'function') target.focus({ preventScroll: true });
+    }
+  }
+}
+
 function render() {
+  const viewState = captureViewState();
   if (isSearchActive()) {
     dayView.hidden = true;
     weekView.hidden = true;
@@ -320,6 +397,7 @@ function render() {
   }
   tabDay.classList.toggle('active', view === 'day');
   tabWeek.classList.toggle('active', view === 'week');
+  restoreViewState(viewState);
 }
 
 function syncSearchUi() {
@@ -387,7 +465,7 @@ function renderSearch() {
     return a < b ? -1 : 1;
   });
 
-  searchResults.replaceChildren();
+  const resultsFrag = document.createDocumentFragment();
   for (const key of keys) {
     const group = document.createElement('div');
     group.className = 'search-group';
@@ -409,8 +487,9 @@ function renderSearch() {
     list.className = 'day-list';
     for (const task of sortTasks(groups.get(key))) list.appendChild(buildDayRow(task));
     group.appendChild(list);
-    searchResults.appendChild(group);
+    resultsFrag.appendChild(group);
   }
+  searchResults.replaceChildren(resultsFrag);
   searchResults.hidden = tasks.length === 0;
   searchEmpty.hidden = tasks.length > 0;
 }
@@ -427,15 +506,18 @@ function renderDay() {
   const done = tasks.filter((task) => task.done).length;
   dayStats.textContent = tasks.length ? t('day.stats', { done, total: tasks.length }) : '';
 
-  dayList.replaceChildren();
-  for (const task of tasks) dayList.appendChild(buildDayRow(task, { draggable: true }));
+  const dayFrag = document.createDocumentFragment();
+  for (const task of tasks) dayFrag.appendChild(buildDayRow(task, { draggable: true }));
+  dayList.replaceChildren(dayFrag);
 
-  overdueList.replaceChildren();
-  for (const task of overdueTasks) overdueList.appendChild(buildDayRow(task, { overdue: true }));
+  const overdueFrag = document.createDocumentFragment();
+  for (const task of overdueTasks) overdueFrag.appendChild(buildDayRow(task, { overdue: true }));
+  overdueList.replaceChildren(overdueFrag);
   overdueWrap.hidden = overdueTasks.length === 0;
 
-  noDueList.replaceChildren();
-  for (const task of noDueTasks) noDueList.appendChild(buildDayRow(task));
+  const noDueFrag = document.createDocumentFragment();
+  for (const task of noDueTasks) noDueFrag.appendChild(buildDayRow(task));
+  noDueList.replaceChildren(noDueFrag);
   noDueWrap.hidden = noDueTasks.length === 0;
 
   dayEmpty.hidden = tasks.length > 0 || noDueTasks.length > 0 || overdueTasks.length > 0;
@@ -464,15 +546,12 @@ function buildDayRow(task, options = {}) {
     if (task.done) {
       showToast(t('toast.restored', { title: task.title }), async () => {
         await api.toggleTask(task.id, true);
-        await refresh();
       });
     } else {
       showToast(t('toast.done', { title: task.title }), async () => {
         await api.toggleTask(task.id, false);
-        await refresh();
       });
     }
-    refresh();
   });
 
   const flag = document.createElement('button');
@@ -487,7 +566,6 @@ function buildDayRow(task, options = {}) {
     const tags = (Array.isArray(task.tags) ? task.tags : []).filter((tag) => tag.toLowerCase() !== IMPORTANT_TAG);
     if (next && tags.length < 5) tags.push(IMPORTANT_TAG);
     await api.updateTask(task.id, { important: next, tags });
-    refresh();
   });
 
   const body = document.createElement('div');
@@ -557,7 +635,6 @@ function buildDayRow(task, options = {}) {
     move.addEventListener('click', async () => {
       move.disabled = true;
       await api.updateTask(task.id, { date: todayString() });
-      refresh();
     });
     li.appendChild(move);
   }
@@ -583,9 +660,7 @@ function buildDayRow(task, options = {}) {
       await api.unarchiveTask(task.id);
       showToast(t('toast.unarchived', { title: task.title }), async () => {
         await api.archiveTask(task.id);
-        await refresh();
       });
-      refresh();
     });
     li.appendChild(restore);
   }
@@ -602,9 +677,7 @@ function buildDayRow(task, options = {}) {
     await api.removeTask(task.id);
     showToast(t('toast.deleted', { title: task.title }), async () => {
       await api.restoreTask(snapshot);
-      await refresh();
     });
-    refresh();
   });
   li.appendChild(del);
 
@@ -668,7 +741,6 @@ async function reorderDay(sourceId, targetId, before) {
   if (targetIndex < 0) return;
   ids.splice(before ? targetIndex : targetIndex + 1, 0, sourceId);
   await Promise.all(ids.map((id, index) => api.updateTask(id, { order: index })));
-  await refresh();
 }
 
 function renderWeek() {
@@ -683,7 +755,7 @@ function renderWeek() {
   }
 
   const today = todayString();
-  weekGrid.replaceChildren();
+  const weekFrag = document.createDocumentFragment();
 
   for (let i = 0; i < 7; i += 1) {
     const dateStr = addDays(start, i);
@@ -725,7 +797,6 @@ function renderWeek() {
         .filter((item) => item.date === dateStr && Number.isFinite(item.order))
         .reduce((max, item) => Math.max(max, item.order), -1);
       await api.updateTask(id, { date: dateStr, order: maxOrder + 1 });
-      await refresh();
     });
 
     for (const task of tasksFor(dateStr)) {
@@ -744,8 +815,9 @@ function renderWeek() {
     body.appendChild(add);
 
     col.appendChild(body);
-    weekGrid.appendChild(col);
+    weekFrag.appendChild(col);
   }
+  weekGrid.replaceChildren(weekFrag);
 }
 
 function buildWeekTask(task) {
@@ -782,15 +854,12 @@ function buildWeekTask(task) {
     if (task.done) {
       showToast(t('toast.restored', { title: task.title }), async () => {
         await api.toggleTask(task.id, true);
-        await refresh();
       });
     } else {
       showToast(t('toast.done', { title: task.title }), async () => {
         await api.toggleTask(task.id, false);
-        await refresh();
       });
     }
-    refresh();
   });
 
   const title = document.createElement('span');
@@ -869,15 +938,13 @@ activeTagChip.addEventListener('click', () => {
 });
 
 clearDoneBtn.addEventListener('click', async () => {
-  const doneTasks = allTasks.filter((task) => task.done);
+  const doneTasks = allTasks.filter((task) => task.done).map((task) => ({ ...task }));
   if (!doneTasks.length) return;
   if (!window.confirm(t('search.clearDoneConfirm', { count: doneTasks.length }))) return;
-  for (const task of doneTasks) await api.archiveTask(task.id);
+  await api.archiveDone(0);
   showToast(t('toast.archivedCount', { count: doneTasks.length }), async () => {
-    for (const task of doneTasks) await api.unarchiveTask(task.id);
-    await refresh();
+    await api.unarchiveMany(doneTasks.map((task) => task.id));
   });
-  await refresh();
 });
 
 purgeArchiveBtn.addEventListener('click', async () => {
@@ -886,10 +953,8 @@ purgeArchiveBtn.addEventListener('click', async () => {
   const snapshots = archivedTasks.map((task) => ({ ...task }));
   await api.purgeArchived(0);
   showToast(t('toast.purged', { count: snapshots.length }), async () => {
-    for (const snapshot of snapshots) await api.restoreTask(snapshot);
-    await refresh();
+    await api.restoreMany(snapshots);
   });
-  await refresh();
 });
 
 function setToggleButton(button, active) {
@@ -1057,9 +1122,7 @@ addForm.addEventListener('submit', async (event) => {
   }
   resetAddMode(true);
   titleInput.focus();
-  await refresh();
   if (!wasEditing && view === 'day' && payload.date) selectedDate = payload.date;
-  render();
 });
 
 noNotifyToggle.addEventListener('click', () => {
@@ -1100,7 +1163,6 @@ importBtn.addEventListener('click', async () => {
   const result = await api.importData();
   if (result && result.count != null) {
     dataHint.textContent = t('data.imported', { count: result.count });
-    await refresh();
   } else if (result && result.error) {
     dataHint.textContent = t('data.failed');
   }
@@ -1113,7 +1175,6 @@ cleanupSelect.addEventListener('change', async () => {
   cleanupSelect.value = result.value;
   cleanupHint.textContent = result.archived ? t('cleanup.archived', { count: result.archived }) : t('cleanup.hint');
   renderStats();
-  if (result.archived) await refresh();
 });
 
 async function loadCleanup() {
@@ -1244,12 +1305,61 @@ async function loadInfo() {
   }
 }
 
+function applyUpdateState(state) {
+  lastUpdateState = state || null;
+  if (!updateHint || !updateBtn) return;
+  const status = state && state.status ? state.status : 'idle';
+  const supported = !state || state.supported !== false;
+  updateBtn.disabled = !supported || status === 'checking' || status === 'downloading';
+  if (!supported) {
+    updateHint.textContent = t('update.unsupported');
+    return;
+  }
+  if (status === 'checking') updateHint.textContent = t('update.checking');
+  else if (status === 'available') updateHint.textContent = t('update.available', { version: (state && state.version) || '' });
+  else if (status === 'downloading') updateHint.textContent = t('update.downloading', { percent: (state && state.percent) || 0 });
+  else if (status === 'ready') updateHint.textContent = t('update.ready', { version: (state && state.version) || '' });
+  else if (status === 'not-available') updateHint.textContent = t('update.upToDate');
+  else if (status === 'error') updateHint.textContent = t('update.error');
+  else updateHint.textContent = t('update.hint');
+}
+
+async function loadUpdateStatus() {
+  if (!api.getUpdateStatus) return;
+  try {
+    applyUpdateState(await api.getUpdateStatus());
+  } catch (err) {
+    applyUpdateState({ status: 'idle', supported: true });
+  }
+}
+
+if (updateBtn) {
+  updateBtn.addEventListener('click', async () => {
+    if (!api.checkUpdates) return;
+    applyUpdateState({ status: 'checking', supported: true });
+    try {
+      const result = await api.checkUpdates();
+      if (result && result.supported === false) applyUpdateState({ status: 'unsupported', supported: false });
+    } catch (err) {
+      applyUpdateState({ status: 'error', supported: true });
+    }
+  });
+}
+
 ppPicker.set(dateInput, todayString());
 setRepeat('none');
 api.onTasksChanged(refresh);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && refreshPendingHidden) {
+    refreshPendingHidden = false;
+    refresh();
+  }
+});
 if (api.onWidgetState) api.onWidgetState((state) => applyWidgetState(state));
+if (api.onUpdateStatus) api.onUpdateStatus(applyUpdateState);
 syncSearchUi();
 loadInfo();
+loadUpdateStatus();
 loadCleanup();
 loadSound();
 refresh();
@@ -2598,6 +2708,7 @@ window.i18n.onLanguageChange((language) => {
   updateMaxButton(btnMax.classList.contains('restore'));
   cleanupHint.textContent = t('cleanup.hint');
   syncSearchUi();
+  if (lastUpdateState) applyUpdateState(lastUpdateState);
   refresh();
   loadInfo();
   loadCleanup();

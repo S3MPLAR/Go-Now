@@ -127,7 +127,10 @@ const MAIN_STRINGS = {
     updateDetail: 'Версия {version} загружена. Перезапустить приложение сейчас?',
     updateRestart: 'Перезапустить',
     updateLater: 'Позже',
-    checkUpdates: 'Проверить обновления'
+    checkUpdates: 'Проверить обновления',
+    updateUpToDate: 'Установлена последняя версия Go, Now!',
+    updateCheckFailed: 'Не удалось проверить обновления',
+    updateUnsupported: 'Автообновление недоступно в этой сборке'
   },
   en: {
     openPlanner: 'Open planner',
@@ -162,7 +165,10 @@ const MAIN_STRINGS = {
     updateDetail: 'Version {version} has been downloaded. Restart the app now?',
     updateRestart: 'Restart',
     updateLater: 'Later',
-    checkUpdates: 'Check for updates'
+    checkUpdates: 'Check for updates',
+    updateUpToDate: 'You have the latest version of Go, Now!',
+    updateCheckFailed: 'Could not check for updates',
+    updateUnsupported: 'Auto-update is unavailable in this build'
   }
 };
 
@@ -199,6 +205,43 @@ function debugLog(message) {
     fs.appendFileSync(file, `${new Date().toISOString()} ${message}\n`);
   } catch (err) {
     // ignore
+  }
+}
+
+function updaterLog(message) {
+  try {
+    const file = path.join(app.getPath('userData'), 'updater.log');
+    try {
+      if (fs.statSync(file).size > 128 * 1024) fs.renameSync(file, `${file}.old`);
+    } catch (statErr) {
+      // ignore missing file
+    }
+    fs.appendFileSync(file, `${new Date().toISOString()} ${message}\n`);
+  } catch (err) {
+    // ignore
+  }
+}
+
+function setUpdateState(patch) {
+  updateState = { ...updateState, ...patch };
+  if (plannerWin && !plannerWin.isDestroyed()) {
+    plannerWin.webContents.send('app:update-status', { ...updateState, supported: !!autoUpdater });
+  }
+}
+
+function showUpdateNotice(body) {
+  try {
+    if (typeof Notification !== 'undefined' && Notification.isSupported()) {
+      new Notification({ title: 'Go, Now!', body, silent: true }).show();
+      return;
+    }
+  } catch (err) {
+    updaterLog(`notice failed: ${err.message}`);
+  }
+  try {
+    dialog.showMessageBox({ type: 'info', title: 'Go, Now!', message: body, buttons: ['OK'] }).catch(() => {});
+  } catch (err) {
+    updaterLog(`dialog failed: ${err.message}`);
   }
 }
 
@@ -297,11 +340,15 @@ let widgetSize = null;
 let pendingResizeSize = null;
 let reminderBusyId = null;
 let reminderHideTimer = null;
+let reminderTimer = null;
+let reminderLoopStarted = false;
 let bridgeServer = null;
 let bridgeEndpointPath = null;
 let hotkeyRegistered = false;
 let autoUpdater = null;
 let updatePromptOpen = false;
+let manualUpdateCheck = false;
+let updateState = { status: 'idle', version: null, percent: null };
 const reminderQueue = [];
 
 if (process.platform === 'win32') app.setAppUserModelId('com.gonow.app');
@@ -376,13 +423,13 @@ function applySecurityPolicy() {
   }
 }
 
-function init() {
+async function init() {
   debugLog(`init userData=${app.getPath('userData')}`);
   applySecurityPolicy();
   const storeLock = acquireStoreLock();
   try {
-    backupStore();
-    migrateUserData();
+    await backupStore();
+    await migrateUserData();
     store = new Store(app.getPath('userData'));
     debugLog('store ready');
     if (store.getSettings().hotkey === 'Shift+Q') {
@@ -413,6 +460,7 @@ function init() {
   }
   createTray();
   debugLog('tray created');
+  setupAutoUpdater();
   createApplicationMenu();
   if (!SMOKE) {
     const settings = store.getSettings();
@@ -449,7 +497,6 @@ function init() {
     }, 25000);
   } else {
     startReminderLoop();
-    setupAutoUpdater();
     if (DEBUG && process.env.PP_CRASHTEST === '1') {
       setTimeout(() => {
         if (plannerWin && !plannerWin.isDestroyed()) {
@@ -520,12 +567,12 @@ function init() {
       }, 1500);
     }
     if (DEBUG && process.env.PP_DATATEST === '1') {
-      setTimeout(() => {
+      setTimeout(async () => {
         try {
           const file = path.join(app.getPath('userData'), 'data-test.json');
           const before = store.listTasks().length;
-          const exported = exportTasksTo(file);
-          const imported = importTasksFrom(file);
+          const exported = await exportTasksTo(file);
+          const imported = await importTasksFrom(file);
           fs.unlinkSync(file);
           debugLog(`datatest before=${before} exported=${exported} imported=${imported.count} skipped=${imported.skipped}`);
         } catch (err) {
@@ -543,15 +590,25 @@ function init() {
   }
 }
 
-function migrateUserData() {
+async function migrateUserData() {
   try {
     const oldFile = path.join(app.getPath('appData'), 'Pixel Planner', 'pixel-planner.json');
     const newFile = path.join(app.getPath('userData'), 'pixel-planner.json');
-    if (oldFile !== newFile && fs.existsSync(oldFile) && !fs.existsSync(newFile)) {
-      fs.mkdirSync(path.dirname(newFile), { recursive: true });
-      fs.copyFileSync(oldFile, newFile);
-      debugLog('userData migrated from Pixel Planner');
+    if (oldFile === newFile) return;
+    try {
+      await fs.promises.access(oldFile);
+    } catch (err) {
+      return;
     }
+    try {
+      await fs.promises.access(newFile);
+      return;
+    } catch (err) {
+      // target missing, continue
+    }
+    await fs.promises.mkdir(path.dirname(newFile), { recursive: true });
+    await fs.promises.copyFile(oldFile, newFile);
+    debugLog('userData migrated from Pixel Planner');
   } catch (err) {
     debugLog(`userData migration failed: ${err.message}`);
   }
@@ -598,7 +655,7 @@ function createWidget() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      backgroundThrottling: false
+      backgroundThrottling: true
     }
   });
 
@@ -1132,7 +1189,7 @@ function openPlanner() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      backgroundThrottling: false
+      backgroundThrottling: true
     }
   });
   plannerWin.loadFile(path.join(__dirname, 'renderer', 'planner.html'), { query: { theme: currentTheme() } })
@@ -1140,6 +1197,11 @@ function openPlanner() {
     .catch((err) => debugLog(`planner loadFile rejected: ${err.message}`));
   plannerWin.webContents.on('did-start-loading', () => debugLog('planner did-start-loading'));
   plannerWin.webContents.on('dom-ready', () => debugLog('planner dom-ready'));
+  plannerWin.on('show', () => {
+    if (!SMOKE && plannerWin && !plannerWin.isDestroyed()) {
+      plannerWin.webContents.send('tasks:changed');
+    }
+  });
   plannerWin.webContents.once('did-finish-load', () => {
     debugLog('planner did-finish-load');
     captureWindow(plannerWin, 'shot-planner.png');
@@ -1444,7 +1506,7 @@ function createQuickWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      backgroundThrottling: false
+      backgroundThrottling: true
     }
   });
   quickWin.loadFile(path.join(__dirname, 'renderer', 'quick.html'), { query: { theme: currentTheme() } })
@@ -1506,35 +1568,43 @@ function storeLockPath() {
   return path.join(app.getPath('userData'), 'store.lock');
 }
 
-function backupStore() {
+async function backupStore() {
   try {
     const file = path.join(app.getPath('userData'), 'pixel-planner.json');
-    if (!fs.existsSync(file)) return;
-    const raw = fs.readFileSync(file, 'utf8');
+    try {
+      await fs.promises.access(file);
+    } catch (err) {
+      return;
+    }
+    const raw = await fs.promises.readFile(file, 'utf8');
     try {
       JSON.parse(raw);
     } catch (err) {
       debugLog(`store backup skipped, file is corrupt: ${err.message}`);
       return;
     }
-    fs.copyFileSync(file, `${file}.bak`);
+    await fs.promises.copyFile(file, `${file}.bak`);
     const dir = path.join(app.getPath('userData'), 'backups');
-    fs.mkdirSync(dir, { recursive: true });
+    await fs.promises.mkdir(dir, { recursive: true });
     const daily = path.join(dir, `pixel-planner-${localDateString()}.json`);
-    if (!fs.existsSync(daily)) fs.copyFileSync(file, daily);
-    pruneBackups(dir);
+    try {
+      await fs.promises.access(daily);
+    } catch (err) {
+      await fs.promises.copyFile(file, daily);
+    }
+    await pruneBackups(dir);
   } catch (err) {
     debugLog(`store backup failed: ${err.message}`);
   }
 }
 
-function pruneBackups(dir) {
+async function pruneBackups(dir) {
   try {
-    const files = fs.readdirSync(dir)
+    const files = (await fs.promises.readdir(dir))
       .filter((name) => /^pixel-planner-\d{4}-\d{2}-\d{2}\.json$/.test(name))
       .sort();
     while (files.length > 7) {
-      fs.unlinkSync(path.join(dir, files.shift()));
+      await fs.promises.unlink(path.join(dir, files.shift()));
     }
   } catch (err) {
     debugLog(`backup prune failed: ${err.message}`);
@@ -1847,19 +1917,19 @@ function handleBridgeConnection(socket, token) {
   });
 }
 
-function exportTasksTo(filePath) {
+async function exportTasksTo(filePath) {
   const payload = buildExport(store.listTasks({ includeArchived: true }), { schemaVersion: Store.SCHEMA_VERSION });
-  fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf8');
+  await fs.promises.writeFile(filePath, JSON.stringify(payload, null, 2), 'utf8');
   return payload.tasks.length;
 }
 
-function snapshotStore(reason) {
+async function snapshotStore(reason) {
   try {
     const dir = path.join(app.getPath('userData'), 'backups');
-    fs.mkdirSync(dir, { recursive: true });
+    await fs.promises.mkdir(dir, { recursive: true });
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const file = path.join(dir, `pre-${reason}-${stamp}.json`);
-    fs.writeFileSync(file, JSON.stringify(store.data, null, 2), 'utf8');
+    await fs.promises.writeFile(file, JSON.stringify(store.data, null, 2), 'utf8');
     return file;
   } catch (err) {
     debugLog(`snapshot ${reason} failed: ${err.message}`);
@@ -1867,10 +1937,10 @@ function snapshotStore(reason) {
   }
 }
 
-function importTasksFrom(filePath, mode = 'replace') {
-  const raw = fs.readFileSync(filePath, 'utf8');
+async function importTasksFrom(filePath, mode = 'replace') {
+  const raw = await fs.promises.readFile(filePath, 'utf8');
   const parsed = parseImport(raw);
-  snapshotStore('import');
+  await snapshotStore('import');
   const count = mode === 'merge' ? store.mergeTasks(parsed.tasks) : store.replaceTasks(parsed.tasks);
   store.saveNow();
   broadcastChange();
@@ -2086,32 +2156,72 @@ function setupAutoUpdater() {
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.logger = {
-    info: (msg) => debugLog(`updater info: ${msg}`),
-    warn: (msg) => debugLog(`updater warn: ${msg}`),
-    error: (msg) => debugLog(`updater error: ${msg}`),
-    debug: (msg) => debugLog(`updater debug: ${msg}`)
+    info: (msg) => updaterLog(`info: ${msg}`),
+    warn: (msg) => updaterLog(`warn: ${msg}`),
+    error: (msg) => updaterLog(`error: ${msg}`),
+    debug: (msg) => updaterLog(`debug: ${msg}`)
   };
   autoUpdater.on('error', (err) => {
-    debugLog(`updater error: ${err && err.message ? err.message : err}`);
+    const message = err && err.message ? err.message : String(err);
+    updaterLog(`error: ${message}`);
+    setUpdateState({ status: 'error', percent: null });
+    if (manualUpdateCheck) {
+      manualUpdateCheck = false;
+      showUpdateNotice(tr('updateCheckFailed'));
+    }
   });
-  autoUpdater.on('checking-for-update', () => debugLog('updater checking'));
-  autoUpdater.on('update-available', (info) => debugLog(`updater available ${info && info.version}`));
-  autoUpdater.on('update-not-available', () => debugLog('updater not available'));
+  autoUpdater.on('checking-for-update', () => {
+    updaterLog('checking');
+    setUpdateState({ status: 'checking', percent: null });
+  });
+  autoUpdater.on('update-available', (info) => {
+    const version = info && info.version ? info.version : '';
+    updaterLog(`available ${version}`);
+    setUpdateState({ status: 'available', version, percent: null });
+  });
+  autoUpdater.on('update-not-available', () => {
+    updaterLog('not available');
+    setUpdateState({ status: 'not-available', version: null, percent: null });
+    if (manualUpdateCheck) {
+      manualUpdateCheck = false;
+      showUpdateNotice(tr('updateUpToDate'));
+    }
+  });
   autoUpdater.on('download-progress', (progress) => {
-    debugLog(`updater progress ${Math.round((progress && progress.percent) || 0)}%`);
+    const percent = Math.round((progress && progress.percent) || 0);
+    updaterLog(`progress ${percent}%`);
+    setUpdateState({ status: 'downloading', percent });
   });
   autoUpdater.on('update-downloaded', (info) => {
+    const version = info && info.version ? info.version : '';
+    updaterLog(`downloaded ${version}`);
+    manualUpdateCheck = false;
+    setUpdateState({ status: 'ready', version, percent: 100 });
     promptUpdateInstall(info);
   });
   refreshTrayMenu();
-  setTimeout(runUpdateCheck, 8000);
-  setInterval(runUpdateCheck, 6 * 60 * 60 * 1000);
+  setTimeout(() => runUpdateCheck(false), 8000);
+  setInterval(() => runUpdateCheck(false), 6 * 60 * 60 * 1000);
 }
 
-function runUpdateCheck() {
-  if (!autoUpdater) return;
+function runUpdateCheck(manual = false) {
+  if (!autoUpdater) {
+    if (manual) {
+      setUpdateState({ status: 'unsupported' });
+      showUpdateNotice(tr('updateUnsupported'));
+    }
+    return;
+  }
+  manualUpdateCheck = !!manual;
+  if (manual) setUpdateState({ status: 'checking', percent: null });
   autoUpdater.checkForUpdates().catch((err) => {
-    debugLog(`update check failed: ${err && err.message ? err.message : err}`);
+    const message = err && err.message ? err.message : String(err);
+    updaterLog(`check failed: ${message}`);
+    setUpdateState({ status: 'error', percent: null });
+    if (manualUpdateCheck) {
+      manualUpdateCheck = false;
+      showUpdateNotice(tr('updateCheckFailed'));
+    }
   });
 }
 
@@ -2195,7 +2305,7 @@ function refreshTrayMenu() {
     },
     ...(autoUpdater ? [{
       label: tr('checkUpdates'),
-      click: () => runUpdateCheck()
+      click: () => runUpdateCheck(true)
     }] : []),
     { type: 'separator' },
     {
@@ -2215,9 +2325,9 @@ function applyAutostart(enabled) {
 }
 
 function startReminderLoop() {
+  reminderLoopStarted = true;
   setTimeout(scanReminders, 3000);
   setTimeout(showMissedDigest, 6000);
-  setInterval(scanReminders, 20000);
   powerMonitor.on('resume', () => {
     debugLog('power resume: rescan reminders');
     scanReminders();
@@ -2227,6 +2337,22 @@ function startReminderLoop() {
     debugLog('unlock-screen: rescan reminders');
     scanReminders();
   });
+}
+
+function scheduleReminderScan(delayMs = null) {
+  if (!reminderLoopStarted || !store) return;
+  if (reminderTimer) clearTimeout(reminderTimer);
+  reminderTimer = null;
+  const now = Date.now();
+  const next = store.nextReminderAt(now);
+  let delay;
+  if (delayMs != null) delay = delayMs;
+  else if (next == null) delay = 60 * 60 * 1000;
+  else delay = Math.max(300, Math.min(next - now, 12 * 60 * 60 * 1000));
+  reminderTimer = setTimeout(() => {
+    reminderTimer = null;
+    scanReminders();
+  }, delay);
 }
 
 function showMissedDigest() {
@@ -2249,10 +2375,16 @@ function showMissedDigest() {
   } catch (err) {
     debugLog(`missed digest failed: ${err.message}`);
   }
+  scheduleReminderScan();
 }
 
 function scanReminders() {
-  if (!store || reminderBusyId) return;
+  if (!store) return;
+  if (reminderTimer) {
+    clearTimeout(reminderTimer);
+    reminderTimer = null;
+  }
+  if (reminderBusyId) return;
   for (const task of store.dueTasks()) {
     if (task.id !== reminderBusyId && !reminderQueue.includes(task.id)) {
       reminderQueue.push(task.id);
@@ -2271,6 +2403,7 @@ function processReminderQueue() {
     showReminder(task);
     return;
   }
+  scheduleReminderScan();
 }
 
 function showReminder(task) {
@@ -2300,7 +2433,7 @@ function showReminder(task) {
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
-        backgroundThrottling: false
+        backgroundThrottling: true
       }
     });
     reminderWin.setAlwaysOnTop(true, 'screen-saver');
@@ -2357,6 +2490,7 @@ let broadcastTimer = null;
 
 function broadcastChange() {
   syncReminderWithStore();
+  scheduleReminderScan();
   if (broadcastTimer) return;
   broadcastTimer = setTimeout(() => {
     broadcastTimer = null;
@@ -2520,6 +2654,12 @@ function registerIpc() {
 
   ipcMain.handle('tasks:list-archived', () => store.listArchived());
 
+  ipcMain.handle('state:snapshot', () => ({
+    tasks: store.listTasks(),
+    archived: store.listArchived(),
+    hiddenTags: [...(store.getSettings().hiddenTags || [])]
+  }));
+
   ipcMain.handle('tasks:archive', (_event, id) => {
     const task = store.archiveTask(id);
     if (task) broadcastChange();
@@ -2542,6 +2682,27 @@ function registerIpc() {
     const removed = store.purgeArchived(days);
     if (removed) broadcastChange();
     return removed;
+  });
+
+  ipcMain.handle('tasks:unarchive-many', (_event, ids) => {
+    let changed = 0;
+    for (const id of Array.isArray(ids) ? ids : []) {
+      if (store.unarchiveTask(id)) changed += 1;
+    }
+    if (changed) broadcastChange();
+    return changed;
+  });
+
+  ipcMain.handle('tasks:restore-many', (_event, snapshots) => {
+    let changed = 0;
+    for (const snapshot of Array.isArray(snapshots) ? snapshots : []) {
+      if (store.restoreTask(snapshot)) changed += 1;
+    }
+    if (changed) {
+      broadcastChange();
+      if (!SMOKE) setTimeout(scanReminders, 200);
+    }
+    return changed;
   });
 
   ipcMain.handle('tasks:add', (_event, payload) => {
@@ -2613,6 +2774,20 @@ function registerIpc() {
     widgetAlwaysOnTop: store.getSettings().widgetAlwaysOnTop === true,
     version: app.getVersion()
   }));
+
+  ipcMain.handle('app:update-status', () => ({
+    ...updateState,
+    supported: !!autoUpdater
+  }));
+
+  ipcMain.handle('app:update-check', () => {
+    if (!autoUpdater) {
+      setUpdateState({ status: 'unsupported' });
+      return { supported: false };
+    }
+    runUpdateCheck(true);
+    return { supported: true };
+  });
 
   ipcMain.handle('mcp:info', () => {
     const mcpPath = platform.stableMcpPath();
@@ -2916,7 +3091,8 @@ function registerIpc() {
     });
     if (result.canceled || !result.filePath) return { canceled: true };
     try {
-      return { count: exportTasksTo(result.filePath), filePath: result.filePath };
+      const count = await exportTasksTo(result.filePath);
+      return { count, filePath: result.filePath };
     } catch (err) {
       return { error: err.message };
     }
@@ -2939,7 +3115,7 @@ function registerIpc() {
     });
     if (result.canceled || !result.filePaths.length) return { canceled: true };
     try {
-      const imported = importTasksFrom(result.filePaths[0], mode);
+      const imported = await importTasksFrom(result.filePaths[0], mode);
       return { count: imported.count, mode: imported.mode, skipped: imported.skipped };
     } catch (err) {
       return { error: err.message };

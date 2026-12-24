@@ -4,7 +4,7 @@
 Ретро-пиксельная графика, шесть цветовых тем, русский и английский интерфейс,
 локальное хранение данных и необязательная интеграция с AI-ассистентом через MCP.
 
-Версия 2.2.0 · Windows 10/11, macOS, Linux (x64) · MIT
+Версия 2.3.0 · Windows 10/11, macOS, Linux (x64) · MIT
 
 Поддержать проект: [Boosty](https://boosty.to/anc/donate)
 
@@ -111,18 +111,18 @@
 ## Установка
 
 **Windows 10/11 (x64)**
-1. Скачайте `gonow-2.2.0-setup.exe` (установщик) или `gonow-2.2.0-portable.exe`
+1. Скачайте `gonow-2.3.0-setup.exe` (установщик) или `gonow-2.3.0-portable.exe`
    (портативная версия без установки).
 2. Запустите. Установщик ставит приложение для текущего пользователя, без прав
    администратора, и создаёт ярлыки на рабочем столе и в меню «Пуск».
 3. При первом запуске открывается планер, виджет появляется на рабочем столе.
 
 **Linux (x64)**
-- AppImage: `chmod +x gonow-2.2.0-linux-x86_64.AppImage`, затем запустите файл.
-- Debian/Ubuntu: `sudo apt install ./gonow-2.2.0-linux-amd64.deb`.
+- AppImage: `chmod +x gonow-2.3.0-linux-x86_64.AppImage`, затем запустите файл.
+- Debian/Ubuntu: `sudo apt install ./gonow-2.3.0-linux-amd64.deb`.
 
 **macOS (x64, без подписи)**
-- `gonow-2.2.0-mac-x64.dmg` или `.zip`.
+- `gonow-2.3.0-mac-x64.dmg` или `.zip`.
 - При первом запуске Gatekeeper может заблокировать приложение: правый клик по
   `Go, Now!.app` → «Открыть», либо `xattr -cr "/Applications/Go, Now!.app"`.
 

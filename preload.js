@@ -3,12 +3,15 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
   listTasks: () => ipcRenderer.invoke('tasks:list'),
   listArchived: () => ipcRenderer.invoke('tasks:list-archived'),
+  getState: () => ipcRenderer.invoke('state:snapshot'),
   archiveTask: (id) => ipcRenderer.invoke('tasks:archive', id),
   unarchiveTask: (id) => ipcRenderer.invoke('tasks:unarchive', id),
+  unarchiveMany: (ids) => ipcRenderer.invoke('tasks:unarchive-many', ids),
   archiveDone: (days) => ipcRenderer.invoke('tasks:archive-done', days),
   purgeArchived: (days) => ipcRenderer.invoke('tasks:purge-archived', days),
   addTask: (payload) => ipcRenderer.invoke('tasks:add', payload),
   restoreTask: (snapshot) => ipcRenderer.invoke('tasks:restore', snapshot),
+  restoreMany: (snapshots) => ipcRenderer.invoke('tasks:restore-many', snapshots),
   updateTask: (id, patch) => ipcRenderer.invoke('tasks:update', { id, patch }),
   toggleTask: (id, done) => ipcRenderer.invoke('tasks:toggle', { id, done }),
   removeTask: (id) => ipcRenderer.invoke('tasks:delete', id),
@@ -22,6 +25,13 @@ contextBridge.exposeInMainWorld('api', {
   toggleMaximize: () => ipcRenderer.invoke('planner:maximize-toggle'),
   onPlannerMaximized: (callback) => ipcRenderer.on('planner:maximized', (_event, value) => callback(value)),
   getInfo: () => ipcRenderer.invoke('app:info'),
+  getUpdateStatus: () => ipcRenderer.invoke('app:update-status'),
+  checkUpdates: () => ipcRenderer.invoke('app:update-check'),
+  onUpdateStatus: (callback) => {
+    const handler = (_event, state) => callback(state);
+    ipcRenderer.on('app:update-status', handler);
+    return () => ipcRenderer.removeListener('app:update-status', handler);
+  },
   getMcpInfo: () => ipcRenderer.invoke('mcp:info'),
   copyText: (text) => ipcRenderer.invoke('clipboard:write', text),
   setAutostart: (enabled) => ipcRenderer.invoke('autostart:set', enabled),

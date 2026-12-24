@@ -4,7 +4,7 @@ A pixel-art task planner with a desktop widget for Windows.
 Retro pixel graphics, six color themes, Russian and English UI, local-only data,
 and optional AI-assistant integration via MCP.
 
-Version 2.2.0 · Windows 10/11, macOS, Linux (x64) · MIT
+Version 2.3.0 · Windows 10/11, macOS, Linux (x64) · MIT
 
 Support the project: [Boosty](https://boosty.to/anc/donate)
 
@@ -102,18 +102,18 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
 ## Installation
 
 **Windows 10/11 (x64)**
-1. Download `gonow-2.2.0-setup.exe` (installer) or `gonow-2.2.0-portable.exe`
+1. Download `gonow-2.3.0-setup.exe` (installer) or `gonow-2.3.0-portable.exe`
    (portable, no installation).
 2. Run it. The installer installs per-user (no administrator rights) and creates
    desktop and Start menu shortcuts.
 3. The planner opens on first launch and the widget appears on the desktop.
 
 **Linux (x64)**
-- AppImage: `chmod +x gonow-2.2.0-linux-x86_64.AppImage`, then run it.
-- Debian/Ubuntu: `sudo apt install ./gonow-2.2.0-linux-amd64.deb`.
+- AppImage: `chmod +x gonow-2.3.0-linux-x86_64.AppImage`, then run it.
+- Debian/Ubuntu: `sudo apt install ./gonow-2.3.0-linux-amd64.deb`.
 
 **macOS (x64, unsigned)**
-- `gonow-2.2.0-mac-x64.dmg` or `.zip`.
+- `gonow-2.3.0-mac-x64.dmg` or `.zip`.
 - Gatekeeper may block the first launch: right-click `Go, Now!.app` → Open, or
   run `xattr -cr "/Applications/Go, Now!.app"`.
 

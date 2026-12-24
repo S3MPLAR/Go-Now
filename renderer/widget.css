@@ -5,12 +5,12 @@ body {
 
 .widget {
   position: absolute;
-  inset: 10px 8px 12px 10px;
+  inset: 4px;
   display: flex;
   flex-direction: column;
   background: var(--bg);
-  border: 3px solid var(--line);
-  box-shadow: 6px 6px 0 var(--shadow);
+  border: 1px solid var(--peach-deep);
+  box-shadow: none;
   padding: 12px;
   gap: 10px;
 }
@@ -42,22 +42,34 @@ body {
 }
 
 .progress {
-  height: 10px;
-  background: var(--panel);
+  height: 12px;
+  box-sizing: border-box;
+  background-color: var(--panel);
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 6px,
+    var(--peach) 6px 8px
+  );
   border: 2px solid var(--line);
   box-shadow: 2px 2px 0 var(--shadow);
   overflow: hidden;
+  image-rendering: pixelated;
 }
 
 .progress-fill {
   height: 100%;
   width: 0;
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--pink-deep) 0 6px,
-    var(--pink) 6px 12px
+  background-color: var(--pink);
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--pink-deep) 0 4px,
+    var(--pink) 4px 8px
   );
-  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.2);
+  transition: width 0.25s steps(8, end);
+  image-rendering: pixelated;
 }
 
 .list-wrap {

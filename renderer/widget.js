@@ -69,20 +69,23 @@ function recurrenceTitle(task) {
 
 function render() {
   const now = new Date();
+  const scrollTop = listEl.scrollTop;
   todayLabel.textContent = `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()} · ${window.i18n.weekdayShort(now.getDay())}`;
 
   const tasks = [...todayTasks].sort(sortByTime);
   const overdue = [...overdueTasks].sort(sortOverdue);
 
-  listEl.replaceChildren();
+  const frag = document.createDocumentFragment();
   if (overdue.length) {
     const head = document.createElement('li');
     head.className = 'task-group-head';
     head.textContent = t('widget.incomplete');
-    listEl.appendChild(head);
-    for (const task of overdue) listEl.appendChild(buildRow(task, { overdue: true }));
+    frag.appendChild(head);
+    for (const task of overdue) frag.appendChild(buildRow(task, { overdue: true }));
   }
-  for (const task of tasks) listEl.appendChild(buildRow(task));
+  for (const task of tasks) frag.appendChild(buildRow(task));
+  listEl.replaceChildren(frag);
+  listEl.scrollTop = scrollTop;
 
   const total = overdue.length + tasks.length;
   const done = tasks.filter((task) => task.done).length;
@@ -106,11 +109,11 @@ function buildRow(task, options = {}) {
   check.addEventListener('click', async () => {
     check.disabled = true;
     await api.toggleTask(task.id, !task.done);
-    refresh();
   });
 
   const body = document.createElement('div');
   body.className = 'task-body';
+  body.title = t('widget.taskOpenHint');
 
   const title = document.createElement('span');
   title.className = 'task-title';
@@ -155,7 +158,6 @@ function buildRow(task, options = {}) {
     move.addEventListener('click', async () => {
       move.disabled = true;
       await api.updateTask(task.id, { date: todayString() });
-      refresh();
     });
     li.appendChild(move);
   }
@@ -268,7 +270,6 @@ addForm.addEventListener('submit', async (event) => {
     await api.addTask({ ...payload, recurrence: 'none' });
   }
   resetForm();
-  refresh();
   addForm.hidden = true;
 });
 
@@ -362,6 +363,16 @@ window.i18n.onLanguageChange(() => {
   syncWhenBtn();
   refresh();
 });
-setInterval(refresh, 60000);
+let midnightTimer = null;
+function scheduleMidnightRefresh() {
+  if (midnightTimer) clearTimeout(midnightTimer);
+  const now = new Date();
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 5, 0);
+  midnightTimer = setTimeout(() => {
+    refresh();
+    scheduleMidnightRefresh();
+  }, Math.max(1000, next.getTime() - now.getTime()));
+}
+scheduleMidnightRefresh();
 refresh();
 })();

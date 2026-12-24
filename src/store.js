@@ -71,6 +71,9 @@ class Store {
     this.retryTimer = null;
     this.saveRetryCount = 0;
     this.saveError = null;
+    this.savePromise = null;
+    this.saveQueued = false;
+    this.saveVersion = 0;
   }
 
   load() {
@@ -147,13 +150,71 @@ class Store {
   }
 
   scheduleSave() {
+    this.saveVersion += 1;
     clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => this.saveNow(), 150);
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = null;
+      this.saveAsync();
+    }, 300);
+  }
+
+  async saveAsync() {
+    if (this.savePromise) {
+      this.saveQueued = true;
+      return this.savePromise;
+    }
+    const version = this.saveVersion;
+    const payload = JSON.stringify(this.data);
+    const tmp = `${this.file}.tmp-async`;
+    this.savePromise = (async () => {
+      try {
+        await fs.promises.mkdir(path.dirname(this.file), { recursive: true });
+        await fs.promises.writeFile(tmp, payload, 'utf8');
+        if (version !== this.saveVersion) {
+          try {
+            fs.unlinkSync(tmp);
+          } catch (inner) {
+            // ignore
+          }
+          return true;
+        }
+        fs.renameSync(tmp, this.file);
+        this.saveError = null;
+        this.saveRetryCount = 0;
+        return true;
+      } catch (err) {
+        console.error('[store] atomic save failed:', err.message);
+        try {
+          fs.unlinkSync(tmp);
+        } catch (inner) {
+          // ignore
+        }
+        try {
+          if (version === this.saveVersion) fs.writeFileSync(this.file, payload, 'utf8');
+          this.saveError = null;
+          this.saveRetryCount = 0;
+          return true;
+        } catch (fallbackErr) {
+          console.error('[store] fallback save failed:', fallbackErr.message);
+          this.saveError = fallbackErr;
+          this.scheduleRetrySave();
+          return false;
+        }
+      } finally {
+        this.savePromise = null;
+        if (this.saveQueued) {
+          this.saveQueued = false;
+          this.scheduleSave();
+        }
+      }
+    })();
+    return this.savePromise;
   }
 
   saveNow() {
     clearTimeout(this.saveTimer);
     this.saveTimer = null;
+    this.saveVersion += 1;
     const payload = JSON.stringify(this.data, null, 2);
     const tmp = `${this.file}.tmp`;
     try {
@@ -197,7 +258,7 @@ class Store {
     if (attempt > 5) return;
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
-      this.saveNow();
+      this.saveAsync();
     }, Math.min(5000, 200 * attempt * attempt));
   }
 
@@ -590,6 +651,26 @@ class Store {
       if (task.notifiedFor === dueKey(task)) return false;
       return now >= due && now - due <= windowMs;
     });
+  }
+
+  nextReminderAt(now = Date.now()) {
+    const windowMs = 24 * 60 * 60 * 1000;
+    let next = null;
+    for (const task of this.data.tasks) {
+      if (task.archived || task.done || task.notify === false || !task.date) continue;
+      let at;
+      if (task.snoozeUntil) {
+        at = task.snoozeUntil;
+      } else {
+        if (task.notifiedFor === dueKey(task)) continue;
+        const due = dueMs(task);
+        if (due == null || now - due > windowMs) continue;
+        at = due;
+      }
+      if (at <= now) return now;
+      if (next == null || at < next) next = at;
+    }
+    return next;
   }
 
   missedTasks(now = Date.now(), days = 7) {

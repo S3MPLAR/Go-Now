@@ -2,7 +2,7 @@
   "name": "gonow",
   "productName": "Go, Now!",
   "desktopName": "gonow.desktop",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Pixel task planner with a desktop widget, reminders and MCP integration",
   "main": "main.js",
   "scripts": {

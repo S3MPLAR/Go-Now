@@ -156,10 +156,12 @@ async function playNotificationSound(task) {
   }
 }
 
+document.getElementById('rmOpen').addEventListener('click', () => api.openPlanner());
 document.getElementById('btnDone').addEventListener('click', () => act('done'));
 document.getElementById('btnSnooze').addEventListener('click', () => act('snooze'));
 
 if (card) {
+  card.title = t('reminder.openHint');
   card.addEventListener('dblclick', (event) => {
     if (acting) return;
     if (event.target.closest('button, a')) return;
@@ -183,6 +185,7 @@ api.onThemeChanged((theme) => {
   document.documentElement.dataset.theme = theme;
 });
 window.i18n.onLanguageChange(() => {
+  if (card) card.title = t('reminder.openHint');
   if (!currentTask) return;
   rmTime.textContent = formatWhen(currentTask);
   rmLinkBtn.title = t('reminder.linkTitle');
