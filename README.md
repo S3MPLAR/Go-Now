@@ -6,6 +6,8 @@
 
 Версия 2.3.0 · Windows 10/11 (x64), macOS (x64 / arm64), Linux (x64) · MIT
 
+**Скачать:** [установщик Windows 2.3.0](https://github.com/S3MPLAR/Go-Now/releases/download/v2.3.0/gonow-2.3.0-setup.exe) · [portable Windows](https://github.com/S3MPLAR/Go-Now/releases/download/v2.3.0/gonow-2.3.0-portable.exe) · [все сборки и релизы](https://github.com/S3MPLAR/Go-Now/releases/latest)
+
 Поддержать проект: [Boosty](https://boosty.to/anc/donate)
 
 ## Возможности

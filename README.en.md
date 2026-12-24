@@ -6,6 +6,8 @@ and optional AI-assistant integration via MCP.
 
 Version 2.3.0 · Windows 10/11 (x64), macOS (x64 / arm64), Linux (x64) · MIT
 
+**Download:** [Windows installer 2.3.0](https://github.com/S3MPLAR/Go-Now/releases/download/v2.3.0/gonow-2.3.0-setup.exe) · [Windows portable](https://github.com/S3MPLAR/Go-Now/releases/download/v2.3.0/gonow-2.3.0-portable.exe) · [all builds and releases](https://github.com/S3MPLAR/Go-Now/releases/latest)
+
 Support the project: [Boosty](https://boosty.to/anc/donate)
 
 ## Features
