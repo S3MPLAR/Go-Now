@@ -1,10 +1,10 @@
 # Go, Now!
 
-A pixel-art task planner with a desktop widget for Windows.
+A pixel-art task planner with a desktop widget for Windows, macOS and Linux.
 Retro pixel graphics, six color themes, Russian and English UI, local-only data,
 and optional AI-assistant integration via MCP.
 
-Version 2.3.0 · Windows 10/11, macOS, Linux (x64) · MIT
+Version 2.3.0 · Windows 10/11 (x64), macOS (x64 / arm64), Linux (x64) · MIT
 
 Support the project: [Boosty](https://boosty.to/anc/donate)
 
@@ -70,10 +70,11 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
 - **Repeats** — daily, weekly, monthly, weekdays, or every N days: completing a
   task creates the next one. Unchecking removes the auto-created copy.
 - **Reminders** — a compact popup with a configurable notification sound: task
-  title, note, clickable links. "Done" and "+10 min" buttons, auto-snooze after
-  a minute; double-click the card to open the planner.
+  title, note, clickable links. "Open", "Done" and "+10 min" buttons, auto-snooze
+  after a minute; double-click the card to open the planner.
 - **Auto-update** — checks GitHub Releases on launch and every 6 hours, downloads
-  in the background and offers a restart; "Check for updates" is in the tray menu.
+  in the background and offers a restart; "Check for updates" is available in the
+  tray menu and settings.
 - **Tray and autostart** — the app minimizes to the tray; autostart with Windows
   (enabled after installation).
 - **Themes** — six palettes: Peach (default), Mint, Sky, Lavender, Night and
@@ -87,21 +88,22 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
 
 ## Keyboard shortcuts
 
-| Keys | Action |
-| --- | --- |
+| Keys             | Action                                          |
+| ---------------- | ----------------------------------------------- |
 | `Ctrl+Alt+Space` | Quick add from anywhere (default, configurable) |
-| `Alt+Shift+Q` | Open/hide the planner (default, configurable) |
-| `N` or `Ctrl+N` | New task |
-| `/` or `Ctrl+F` | Search |
-| `↑` / `↓` | Move between tasks |
-| `Space` | Complete / restore |
-| `Enter` | Edit task |
-| `Delete` | Delete task (with undo) |
-| `Esc` | Reset search / close window |
+| `Alt+Shift+Q`    | Open/hide the planner (default, configurable)   |
+| `N` or `Ctrl+N`  | New task                                        |
+| `/` or `Ctrl+F`  | Search                                          |
+| `↑` / `↓`        | Move between tasks                              |
+| `Space`          | Complete / restore                              |
+| `Enter`          | Edit task                                       |
+| `Delete`         | Delete task (with undo)                         |
+| `Esc`            | Reset search / close window                     |
 
 ## Installation
 
 **Windows 10/11 (x64)**
+
 1. Download `gonow-2.3.0-setup.exe` (installer) or `gonow-2.3.0-portable.exe`
    (portable, no installation).
 2. Run it. The installer installs per-user (no administrator rights) and creates
@@ -109,15 +111,19 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
 3. The planner opens on first launch and the widget appears on the desktop.
 
 **Linux (x64)**
+
 - AppImage: `chmod +x gonow-2.3.0-linux-x86_64.AppImage`, then run it.
 - Debian/Ubuntu: `sudo apt install ./gonow-2.3.0-linux-amd64.deb`.
 
-**macOS (x64, unsigned)**
-- `gonow-2.3.0-mac-x64.dmg` or `.zip`.
+**macOS (x64 / arm64, unsigned)**
+
+- `gonow-2.3.0-mac-x64.dmg` or `.zip` (Intel); `gonow-2.3.0-mac-arm64.dmg` or
+  `.zip` (Apple Silicon).
 - Gatekeeper may block the first launch: right-click `Go, Now!.app` → Open, or
   run `xattr -cr "/Applications/Go, Now!.app"`.
 
 Data lives in the app data folder:
+
 - Windows: `%APPDATA%\Go, Now!\pixel-planner.json`
 - macOS: `~/Library/Application Support/Go, Now!/pixel-planner.json`
 - Linux: `~/.config/Go, Now!/pixel-planner.json`
@@ -131,8 +137,8 @@ Data lives in the app data folder:
   `pixel-planner.json.bak` and a daily copy in `backups/` are created (last 7
   kept). If the JSON is corrupt, the app recovers from a backup.
 - No telemetry, no network requests. Nothing leaves the machine.
-- The optional MCP integration uses only a local HTTP bridge on `127.0.0.1` with
-  a random token stored in `bridge.json`.
+- The optional MCP integration uses only a local bridge (a named pipe on Windows,
+  a Unix socket on macOS/Linux) with a random token stored in `bridge.json`.
 
 ## MCP server
 
@@ -236,7 +242,9 @@ build/icon.ico       — installer icon
 - The build is not code-signed: Windows SmartScreen may warn on first launch.
 - The macOS build is also unsigned: Gatekeeper may require right-click → Open or
   `xattr -cr`.
-- No auto-update — download and install new versions manually.
+- Auto-update works in the installed Windows build and the Linux AppImage; the
+  Windows portable build, `.deb` package and unsigned macOS build must be updated
+  manually.
 - Desktop pinning behind icons is Windows-only (`WorkerW`). On macOS and Linux
   the widget is a floating desktop window, managed from the tray, with an
   optional "Always on top".
