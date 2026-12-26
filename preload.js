@@ -72,6 +72,8 @@ contextBridge.exposeInMainWorld('api', {
   openDataFolder: () => ipcRenderer.invoke('data:open-folder'),
   getCleanup: () => ipcRenderer.invoke('cleanup:get'),
   setCleanup: (value) => ipcRenderer.invoke('cleanup:set', value),
+  getOverdue: () => ipcRenderer.invoke('overdue:get'),
+  setOverdue: (payload) => ipcRenderer.invoke('overdue:set', payload),
   getHiddenTags: () => ipcRenderer.invoke('tags:hidden'),
   hideTag: (tag) => ipcRenderer.invoke('tags:hide', tag),
   dragStart: () => ipcRenderer.invoke('widget:drag-start'),

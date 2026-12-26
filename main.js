@@ -2500,6 +2500,14 @@ function broadcastChange() {
   }, 50);
 }
 
+function overdueSettingsPayload() {
+  const settings = store.getSettings();
+  return {
+    highlight: settings.overdueHighlight !== false,
+    colors: { ...(settings.overdueColors || {}) }
+  };
+}
+
 function broadcastTheme(theme) {
   for (const win of [widgetWin, plannerWin, reminderWin, quickWin]) {
     if (win && !win.isDestroyed()) win.webContents.send('theme:changed', theme);
@@ -2657,7 +2665,8 @@ function registerIpc() {
   ipcMain.handle('state:snapshot', () => ({
     tasks: store.listTasks(),
     archived: store.listArchived(),
-    hiddenTags: [...(store.getSettings().hiddenTags || [])]
+    hiddenTags: [...(store.getSettings().hiddenTags || [])],
+    overdue: overdueSettingsPayload()
   }));
 
   ipcMain.handle('tasks:archive', (_event, id) => {
@@ -3125,6 +3134,20 @@ function registerIpc() {
   ipcMain.handle('data:open-folder', () => shell.openPath(app.getPath('userData')));
 
   ipcMain.handle('cleanup:get', () => store.getSettings().autoCleanupDone || 'never');
+
+  ipcMain.handle('overdue:get', () => overdueSettingsPayload());
+
+  ipcMain.handle('overdue:set', (_event, payload) => {
+    const current = overdueSettingsPayload();
+    const next = payload && typeof payload === 'object' ? payload : {};
+    const colors = next.colors && typeof next.colors === 'object' ? next.colors : {};
+    store.setSettings({
+      overdueHighlight: next.highlight !== undefined ? next.highlight !== false : current.highlight,
+      overdueColors: { ...current.colors, ...colors }
+    });
+    broadcastChange();
+    return overdueSettingsPayload();
+  });
 
   ipcMain.handle('tags:hidden', () => store.getSettings().hiddenTags || []);
 

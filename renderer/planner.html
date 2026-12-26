@@ -302,6 +302,28 @@
             </select>
             <p class="hint" id="cleanupHint" data-i18n="cleanup.hint">Выполненные задачи старше срока переносятся в архив. Удалить их можно в архиве.</p>
           </div>
+          <div class="overdue-settings" id="overdueSettings">
+            <label class="overdue-settings-title" data-i18n="field.overdue">Просроченные задачи</label>
+            <label class="check-line">
+              <input type="checkbox" id="overdueHighlightToggle" class="pixel-check" checked>
+              <span data-i18n="overdue.enable">Подсвечивать просроченные</span>
+            </label>
+            <div class="overdue-colors-row">
+              <label class="overdue-color-item">
+                <span data-i18n="overdue.colorBlue">Просрочка: час</span>
+                <input type="color" id="overdueBlueColor" value="#3b82f6">
+              </label>
+              <label class="overdue-color-item">
+                <span data-i18n="overdue.colorOrange">Просрочка: день</span>
+                <input type="color" id="overdueOrangeColor" value="#f59e0b">
+              </label>
+              <label class="overdue-color-item">
+                <span data-i18n="overdue.colorRed">Просрочка: 3+ дня</span>
+                <input type="color" id="overdueRedColor" value="#dc2626">
+              </label>
+            </div>
+            <p class="hint" id="overdueHint"></p>
+          </div>
           <div class="field">
             <label data-i18n="field.mcp">MCP для AI-агента</label>
             <button type="button" class="pixel-btn ghost small" id="mcpBtn" data-i18n="mcp.button">ПОДКЛЮЧИТЬ MCP</button>
@@ -369,6 +391,7 @@
   </div>
 
   <script src="shared/i18n.js"></script>
+  <script src="shared/overdue.js"></script>
   <script src="shared/picker.js"></script>
   <script src="shared/sound.js"></script>
   <script src="planner.js"></script>

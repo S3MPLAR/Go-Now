@@ -104,6 +104,16 @@ body {
   background: var(--peach);
 }
 
+.task.overdue {
+  background: var(--panel);
+  background: color-mix(in srgb, var(--overdue-color, #3b82f6) 16%, var(--panel));
+  border-color: var(--overdue-color, #3b82f6);
+}
+
+.task.overdue .task-title {
+  color: var(--overdue-color, #3b82f6);
+}
+
 .task-body {
   flex: 1;
   min-width: 0;

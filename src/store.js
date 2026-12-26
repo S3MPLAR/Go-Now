@@ -61,6 +61,30 @@ function normalizeVolume(value) {
   return Math.min(100, Math.max(0, Math.round(number)));
 }
 
+const DEFAULT_OVERDUE_COLORS = Object.freeze({
+  blue: '#3b82f6',
+  orange: '#f59e0b',
+  red: '#dc2626'
+});
+
+function normalizeOverdueColor(value, fallback) {
+  const text = typeof value === 'string' ? value.trim() : '';
+  return /^#[0-9a-f]{6}$/i.test(text) ? text.toLowerCase() : fallback;
+}
+
+function normalizeOverdueSettings(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const colors = source.overdueColors && typeof source.overdueColors === 'object' ? source.overdueColors : {};
+  return {
+    overdueHighlight: source.overdueHighlight !== false,
+    overdueColors: {
+      blue: normalizeOverdueColor(colors.blue, DEFAULT_OVERDUE_COLORS.blue),
+      orange: normalizeOverdueColor(colors.orange, DEFAULT_OVERDUE_COLORS.orange),
+      red: normalizeOverdueColor(colors.red, DEFAULT_OVERDUE_COLORS.red)
+    }
+  };
+}
+
 class Store {
   constructor(dir) {
     this.dir = dir;
@@ -77,7 +101,7 @@ class Store {
   }
 
   load() {
-    const base = { tasks: [], settings: { autostart: true, widgetPos: null, widgetSize: null, theme: 'peach', customLogo: null, notificationSound: 'soft', notificationVolume: 80, notificationTagSounds: {}, customSounds: [], customSound: null, language: 'ru', hotkey: 'Alt+Shift+Q', quickHotkey: 'CommandOrControl+Alt+Space', openPlannerOnStart: true, autoCleanupDone: 'never', widgetAlwaysOnTop: false, hiddenTags: [] } };
+    const base = { tasks: [], settings: { autostart: true, widgetPos: null, widgetSize: null, theme: 'peach', customLogo: null, notificationSound: 'soft', notificationVolume: 80, notificationTagSounds: {}, customSounds: [], customSound: null, language: 'ru', hotkey: 'Alt+Shift+Q', quickHotkey: 'CommandOrControl+Alt+Space', openPlannerOnStart: true, autoCleanupDone: 'never', widgetAlwaysOnTop: false, hiddenTags: [], overdueHighlight: true, overdueColors: { blue: '#3b82f6', orange: '#f59e0b', red: '#dc2626' } } };
     const parsed = this.readStoreFile();
     if (parsed && typeof parsed === 'object') {
       base.tasks = Array.isArray(parsed.tasks) ? parsed.tasks.map(normalizeTask) : [];
@@ -99,6 +123,7 @@ class Store {
     }
     base.settings.notificationTagSounds = sanitizeTagSounds(base.settings.notificationTagSounds, base.settings.customSounds);
     base.settings.customSound = null;
+    Object.assign(base.settings, normalizeOverdueSettings(base.settings));
     base.schemaVersion = SCHEMA_VERSION;
     return base;
   }
@@ -281,6 +306,7 @@ class Store {
       next.notificationTagSounds = sanitizeTagSounds(tagSounds, custom);
     }
     this.data.settings = { ...this.data.settings, ...next };
+    Object.assign(this.data.settings, normalizeOverdueSettings(this.data.settings));
     this.scheduleSave();
   }
 

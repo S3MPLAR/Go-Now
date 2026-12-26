@@ -21,6 +21,7 @@ const dragHandle = document.getElementById('dragHandle');
 
 let todayTasks = [];
 let overdueTasks = [];
+let overdueSettings = window.overdue.normalize(null);
 let editingId = null;
 
 function pad(value) {
@@ -36,11 +37,24 @@ function todayString() {
 }
 
 async function refresh() {
-  const all = await api.listTasks();
+  const [all, overdueRaw] = await Promise.all([
+    api.listTasks(),
+    api.getOverdue ? api.getOverdue() : Promise.resolve(null)
+  ]);
+  overdueSettings = window.overdue.normalize(overdueRaw);
   const today = todayString();
   todayTasks = all.filter((task) => task.date === today || !task.date);
   overdueTasks = all.filter((task) => task.date && task.date < today && !task.done);
   render();
+}
+
+function updateOverdueClasses(now = new Date()) {
+  const byId = new Map();
+  for (const task of todayTasks.concat(overdueTasks)) byId.set(task.id, task);
+  listEl.querySelectorAll('.task[data-id]').forEach((row) => {
+    const task = byId.get(row.dataset.id);
+    if (task) window.overdue.applyToElement(row, task, overdueSettings, now);
+  });
 }
 
 function sortByTime(a, b) {
@@ -97,6 +111,8 @@ function render() {
 function buildRow(task, options = {}) {
   const li = document.createElement('li');
   li.className = task.done ? 'task done' : 'task';
+  li.dataset.id = task.id;
+  window.overdue.applyToElement(li, task, overdueSettings);
   li.addEventListener('dblclick', (event) => {
     if (event.target.closest('button')) return;
     api.openPlanner();
@@ -374,5 +390,6 @@ function scheduleMidnightRefresh() {
   }, Math.max(1000, next.getTime() - now.getTime()));
 }
 scheduleMidnightRefresh();
+setInterval(updateOverdueClasses, 30000);
 refresh();
 })();

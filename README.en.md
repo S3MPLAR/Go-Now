@@ -4,9 +4,9 @@ A pixel-art task planner with a desktop widget for Windows, macOS and Linux.
 Retro pixel graphics, six color themes, Russian and English UI, local-only data,
 and optional AI-assistant integration via MCP.
 
-Version 2.3.0 · Windows 10/11 (x64), macOS (x64 / arm64), Linux (x64) · MIT
+Version 2.4.0 · Windows 10/11 (x64), macOS (x64 / arm64), Linux (x64) · MIT
 
-**Download:** [Windows installer 2.3.0](https://github.com/S3MPLAR/Go-Now/releases/download/v2.3.0/gonow-2.3.0-setup.exe) · [Windows portable](https://github.com/S3MPLAR/Go-Now/releases/download/v2.3.0/gonow-2.3.0-portable.exe) · [all builds and releases](https://github.com/S3MPLAR/Go-Now/releases/latest)
+**Download:** [Windows installer 2.4.0](https://github.com/S3MPLAR/Go-Now/releases/download/v2.4.0/gonow-2.4.0-setup.exe) · [Windows portable](https://github.com/S3MPLAR/Go-Now/releases/download/v2.4.0/gonow-2.4.0-portable.exe) · [all builds and releases](https://github.com/S3MPLAR/Go-Now/releases/latest)
 
 Support the project: [Boosty](https://boosty.to/anc/donate)
 
@@ -19,7 +19,8 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
   bottom-right corner (position and size are saved), double-click the header or a
   task to open the planner.
 - **Planner window** — day and week views, date navigation, tasks with date,
-  time, repeat and note, deletion. Full-screen / restore-window button.
+  time, repeat and note, deletion. Full-screen / restore-window button. Double-click
+  a task in the week view to edit it; the list scrolls when there are many tasks.
 - **Growing note field** — the note input expands as you type so the whole text
   is visible (up to 1000 characters).
 - **Task editing** — the pencil button on a task (planner and widget) opens the
@@ -63,6 +64,9 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
 - **Incomplete tasks** — unfinished tasks with a past date are kept in an
   "Incomplete" section (widget and planner) with the due date and a "Move to
   today" button.
+- **Overdue tasks** — unfinished tasks change color: same day after the due
+  time — "hour", next day — "day", after 3 days — "3+ days". Highlighting can be
+  disabled and colors customized in settings.
 - **Widget safety** — position and size are clamped to the work area; on
   monitor/DPI changes the widget is brought back on screen. If Explorer restarts
   or the pin is lost, the widget is recreated/re-pinned automatically.
@@ -106,7 +110,7 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
 
 **Windows 10/11 (x64)**
 
-1. Download `gonow-2.3.0-setup.exe` (installer) or `gonow-2.3.0-portable.exe`
+1. Download `gonow-2.4.0-setup.exe` (installer) or `gonow-2.4.0-portable.exe`
    (portable, no installation).
 2. Run it. The installer installs per-user (no administrator rights) and creates
    desktop and Start menu shortcuts.
@@ -114,12 +118,12 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
 
 **Linux (x64)**
 
-- AppImage: `chmod +x gonow-2.3.0-linux-x86_64.AppImage`, then run it.
-- Debian/Ubuntu: `sudo apt install ./gonow-2.3.0-linux-amd64.deb`.
+- AppImage: `chmod +x gonow-2.4.0-linux-x86_64.AppImage`, then run it.
+- Debian/Ubuntu: `sudo apt install ./gonow-2.4.0-linux-amd64.deb`.
 
 **macOS (x64 / arm64, unsigned)**
 
-- `gonow-2.3.0-mac-x64.dmg` or `.zip` (Intel); `gonow-2.3.0-mac-arm64.dmg` or
+- `gonow-2.4.0-mac-x64.dmg` or `.zip` (Intel); `gonow-2.4.0-mac-arm64.dmg` or
   `.zip` (Apple Silicon).
 - Gatekeeper may block the first launch: right-click `Go, Now!.app` → Open, or
   run `xattr -cr "/Applications/Go, Now!.app"`.

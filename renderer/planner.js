@@ -117,6 +117,11 @@ const pinBtn = document.getElementById('pinBtn');
 const pinHint = document.getElementById('pinHint');
 const widgetOnTopLine = document.getElementById('widgetOnTopLine');
 const widgetOnTopToggle = document.getElementById('widgetOnTopToggle');
+const overdueHighlightToggle = document.getElementById('overdueHighlightToggle');
+const overdueBlueColor = document.getElementById('overdueBlueColor');
+const overdueOrangeColor = document.getElementById('overdueOrangeColor');
+const overdueRedColor = document.getElementById('overdueRedColor');
+const overdueHint = document.getElementById('overdueHint');
 
 let allTasks = [];
 let archivedTasks = [];
@@ -138,6 +143,9 @@ let refreshInFlight = null;
 let refreshAgain = false;
 let refreshPendingHidden = false;
 let lastUpdateState = null;
+let overdueSettings = window.overdue.normalize(null);
+let lastToday = todayString();
+let overdueTimer = null;
 
 function hideToast() {
   clearTimeout(toastTimer);
@@ -238,6 +246,7 @@ async function refresh() {
     allTasks = Array.isArray(snapshot.tasks) ? snapshot.tasks : [];
     archivedTasks = Array.isArray(snapshot.archived) ? snapshot.archived : [];
     hiddenTags = Array.isArray(snapshot.hiddenTags) ? snapshot.hiddenTags : [];
+    if (snapshot.overdue) overdueSettings = window.overdue.normalize(snapshot.overdue);
     collectTags();
     renderStats();
     render();
@@ -321,6 +330,67 @@ function collectTags() {
 
 function isSearchActive() {
   return !!searchQuery.trim() || !!activeTag || searchFilter !== 'all';
+}
+
+function updateOverdueClasses(now = new Date()) {
+  const byId = new Map();
+  for (const task of allTasks) byId.set(task.id, task);
+  for (const task of archivedTasks) byId.set(task.id, task);
+  document.querySelectorAll('[data-id]').forEach((row) => {
+    const task = byId.get(row.dataset.id);
+    if (task) window.overdue.applyToElement(row, task, overdueSettings, now);
+  });
+}
+
+function applyOverdueSettings(raw) {
+  overdueSettings = window.overdue.normalize(raw);
+  if (overdueHighlightToggle) overdueHighlightToggle.checked = overdueSettings.highlight;
+  if (overdueBlueColor) overdueBlueColor.value = overdueSettings.colors.blue;
+  if (overdueOrangeColor) overdueOrangeColor.value = overdueSettings.colors.orange;
+  if (overdueRedColor) overdueRedColor.value = overdueSettings.colors.red;
+  if (overdueHint) overdueHint.textContent = t('overdue.hint');
+  updateOverdueClasses();
+}
+
+async function loadOverdue() {
+  if (!api.getOverdue) return;
+  try {
+    applyOverdueSettings(await api.getOverdue());
+  } catch (err) {
+    applyOverdueSettings(overdueSettings);
+  }
+}
+
+async function saveOverdueFromUi() {
+  if (!api.setOverdue) return;
+  const payload = {
+    highlight: overdueHighlightToggle ? overdueHighlightToggle.checked : overdueSettings.highlight,
+    colors: {
+      blue: overdueBlueColor ? overdueBlueColor.value : overdueSettings.colors.blue,
+      orange: overdueOrangeColor ? overdueOrangeColor.value : overdueSettings.colors.orange,
+      red: overdueRedColor ? overdueRedColor.value : overdueSettings.colors.red
+    }
+  };
+  try {
+    applyOverdueSettings(await api.setOverdue(payload));
+  } catch (err) {
+    applyOverdueSettings(overdueSettings);
+  }
+}
+
+function scheduleOverdueTick() {
+  if (overdueTimer) clearTimeout(overdueTimer);
+  overdueTimer = setTimeout(() => {
+    const today = todayString();
+    if (today !== lastToday) {
+      lastToday = today;
+      renderStats();
+      render();
+    } else {
+      updateOverdueClasses();
+    }
+    scheduleOverdueTick();
+  }, 30000);
 }
 
 function captureViewState() {
@@ -530,6 +600,7 @@ function buildDayRow(task, options = {}) {
   li.className = `${task.done ? 'day-item done' : 'day-item'}${isArchived ? ' archived' : ''}`;
   li.dataset.id = task.id;
   li.tabIndex = -1;
+  window.overdue.applyToElement(li, task, overdueSettings);
   li.addEventListener('mousedown', (event) => {
     if (!event.target.closest('button')) li.focus();
   });
@@ -824,9 +895,16 @@ function buildWeekTask(task) {
   const row = document.createElement('div');
   row.className = task.done ? 'week-task done' : 'week-task';
   row.dataset.id = task.id;
+  row.title = t('week.editHint');
+  window.overdue.applyToElement(row, task, overdueSettings);
   row.draggable = true;
   row.addEventListener('mousedown', (event) => {
     row.draggable = !event.target.closest('button');
+  });
+  row.addEventListener('dblclick', (event) => {
+    if (event.target.closest('button')) return;
+    event.preventDefault();
+    startEdit(task);
   });
   row.addEventListener('dragstart', (event) => {
     if (!row.draggable) {
@@ -1286,6 +1364,12 @@ widgetOnTopToggle.addEventListener('change', async () => {
   widgetOnTopToggle.checked = !!value;
 });
 
+[overdueHighlightToggle, overdueBlueColor, overdueOrangeColor, overdueRedColor]
+  .filter(Boolean)
+  .forEach((control) => {
+    control.addEventListener('change', saveOverdueFromUi);
+  });
+
 async function loadInfo() {
   const info = await api.getInfo();
   autostartToggle.checked = !!info.autostart;
@@ -1361,7 +1445,9 @@ syncSearchUi();
 loadInfo();
 loadUpdateStatus();
 loadCleanup();
+loadOverdue();
 loadSound();
+scheduleOverdueTick();
 refresh();
 
 function applyTheme(theme) {
@@ -2707,11 +2793,13 @@ window.i18n.onLanguageChange((language) => {
   if (!activeHotkeyCapture) loadHotkeys();
   updateMaxButton(btnMax.classList.contains('restore'));
   cleanupHint.textContent = t('cleanup.hint');
+  if (overdueHint) overdueHint.textContent = t('overdue.hint');
   syncSearchUi();
   if (lastUpdateState) applyUpdateState(lastUpdateState);
   refresh();
   loadInfo();
   loadCleanup();
+  loadOverdue();
   loadSound();
 });
 

@@ -1,30 +1,28 @@
-# Go, Now! 2.3.0
+# Go, Now! 2.4.0
 
 Пиксельный планер задач с виджетом на рабочем столе для Windows, Linux и macOS.
 
 ## Что нового
 
-- **Производительность:** асинхронное сохранение данных с debounce, таймер напоминаний по ближайшему сроку вместо постоянного опроса, коалерированные обновления планера с сохранением прокрутки и фокуса, пакетные операции очистки и восстановления, рендер списков через `DocumentFragment`.
-- **Виджет:** тонкая рамка в цвет темы и пиксельная полоска прогресса.
-- **Настройки:** исправлен ползунок громкости; добавлены статус и ручная проверка обновлений.
-- **Напоминания:** кнопка «Открыть» в карточке и подсказка о двойном клике.
-- **Исправления:** фоновые окна ограничены в троттлинге; виджет обновляет дату по таймеру полуночи; резервные копии, экспорт и импорт работают асинхронно.
+- **Просроченные задачи:** незакрытые дела меняют цвет — в день срока после времени «час», на следующий день «день», через 3 дня и больше «3+ дня». Подсветка работает в планере и виджете, отключается в настройках, цвета настраиваются.
+- **Недельный вид:** двойной клик по задаче открывает её редактирование.
+- **Исправление:** список задач в планере снова прокручивается при большом количестве дел.
 
 ## Установка
 
 ### Windows 10/11 (x64)
 
-- `gonow-2.3.0-setup.exe` — установщик для текущего пользователя, без прав администратора.
-- `gonow-2.3.0-portable.exe` — портативная версия.
+- `gonow-2.4.0-setup.exe` — установщик для текущего пользователя, без прав администратора.
+- `gonow-2.4.0-portable.exe` — портативная версия.
 
 ### Linux (x64)
 
 - `gonow-*-linux-*.AppImage` — `chmod +x` и запуск.
 - `gonow-*-linux-*.deb` — `sudo apt install ./gonow-*-linux-*.deb`.
 
-### macOS (x64, без подписи)
+### macOS (x64 / arm64, без подписи)
 
-- `gonow-*-mac-x64.dmg` или `.zip`.
+- `gonow-*-mac-x64.dmg` или `.zip` (Intel) и `gonow-*-mac-arm64.dmg` или `.zip` (Apple Silicon).
 - При первом запуске Gatekeeper может заблокировать приложение: правый клик по
   `Go, Now!.app` → «Открыть» или `xattr -cr "/Applications/Go, Now!.app"`.
 
@@ -41,14 +39,14 @@
 
 ---
 
-# Go, Now! 2.3.0 (English)
+# Go, Now! 2.4.0 (English)
 
 A pixel-art task planner with a desktop widget for Windows, Linux and macOS.
 
-**Highlights:** faster data saving and reminder scheduling, coalesced planner
-updates that keep scroll position and focus, batched clear/restore actions, a
-thinner themed widget frame with a pixel progress bar, a fixed volume slider,
-an updates status section in settings, and an Open button in reminder cards.
+**Highlights:** unfinished overdue tasks change color (same day — “hour”, next
+day — “day”, 3+ days — “3+ days”) in planner and widget with configurable colors;
+double-click a task in the week view to edit it; fixed planner scrolling with many
+tasks.
 
 **Install:** download the asset for your platform above. Builds are unsigned; on
 first launch use SmartScreen “More info → Run anyway” or Gatekeeper right-click →
