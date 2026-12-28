@@ -22,7 +22,11 @@ function sanitizeCustomSounds(value) {
     if (!/^custom-[a-z0-9-]+$/i.test(id) || !/^custom-[a-z0-9-]+\.(mp3|wav|ogg|m4a)$/i.test(file)) continue;
     if (seen.has(id)) continue;
     seen.add(id);
-    const name = String(item.name || '').trim().replace(/\s+/g, ' ').slice(0, 40) || 'Свой звук';
+    const name =
+      String(item.name || '')
+        .trim()
+        .replace(/\s+/g, ' ')
+        .slice(0, 40) || 'Свой звук';
     result.push({ id, name, file });
     if (result.length >= MAX_CUSTOM_SOUNDS) break;
   }
@@ -37,7 +41,7 @@ function sanitizeTagSounds(value, customSounds) {
   for (const rawKey of Object.keys(value)) {
     const sound = typeof value[rawKey] === 'string' ? value[rawKey].trim() : '';
     if (!sound || (!BUILTIN_SOUND_IDS.has(sound) && !customIds.has(sound))) continue;
-    let key = '';
+    let key;
     if (rawKey === 'important') {
       key = rawKey;
     } else if (rawKey.startsWith('tag:')) {
@@ -67,9 +71,42 @@ const DEFAULT_OVERDUE_COLORS = Object.freeze({
   red: '#dc2626'
 });
 
+const DEFAULT_SNOOZE_PRESETS = Object.freeze([10]);
+const MAX_SNOOZE_PRESETS = 8;
+const MAX_SNOOZE_MINUTES = 366 * 24 * 60;
+
+function normalizeSnoozePresets(value) {
+  if (!Array.isArray(value)) return DEFAULT_SNOOZE_PRESETS.slice();
+  const result = [];
+  for (const item of value) {
+    const number = Number(item);
+    if (!Number.isFinite(number)) continue;
+    const minutes = Math.min(MAX_SNOOZE_MINUTES, Math.max(1, Math.round(number)));
+    if (result.includes(minutes)) continue;
+    result.push(minutes);
+    if (result.length >= MAX_SNOOZE_PRESETS) break;
+  }
+  return result.length ? result : [10];
+}
+
 function normalizeOverdueColor(value, fallback) {
   const text = typeof value === 'string' ? value.trim() : '';
   return /^#[0-9a-f]{6}$/i.test(text) ? text.toLowerCase() : fallback;
+}
+
+function normalizeOpacity(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return 100;
+  return Math.min(100, Math.max(30, Math.round(number)));
+}
+
+function normalizeAppearanceSettings(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  return {
+    fontFamily: typeof source.fontFamily === 'string' ? source.fontFamily.trim().slice(0, 80) : '',
+    widgetOpacity: normalizeOpacity(source.widgetOpacity),
+    quickOpacity: normalizeOpacity(source.quickOpacity)
+  };
 }
 
 function normalizeOverdueSettings(raw) {
@@ -101,7 +138,34 @@ class Store {
   }
 
   load() {
-    const base = { tasks: [], settings: { autostart: true, widgetPos: null, widgetSize: null, theme: 'peach', customLogo: null, notificationSound: 'soft', notificationVolume: 80, notificationTagSounds: {}, customSounds: [], customSound: null, language: 'ru', hotkey: 'Alt+Shift+Q', quickHotkey: 'CommandOrControl+Alt+Space', openPlannerOnStart: true, autoCleanupDone: 'never', widgetAlwaysOnTop: false, hiddenTags: [], overdueHighlight: true, overdueColors: { blue: '#3b82f6', orange: '#f59e0b', red: '#dc2626' } } };
+    const base = {
+      tasks: [],
+      settings: {
+        autostart: true,
+        widgetPos: null,
+        widgetSize: null,
+        theme: 'peach',
+        customLogo: null,
+        notificationSound: 'soft',
+        notificationVolume: 80,
+        notificationTagSounds: {},
+        customSounds: [],
+        customSound: null,
+        language: 'ru',
+        hotkey: 'Alt+Shift+Q',
+        quickHotkey: 'CommandOrControl+Alt+Space',
+        openPlannerOnStart: true,
+        autoCleanupDone: 'never',
+        widgetAlwaysOnTop: false,
+        hiddenTags: [],
+        overdueHighlight: true,
+        overdueColors: { blue: '#3b82f6', orange: '#f59e0b', red: '#dc2626' },
+        fontFamily: '',
+        widgetOpacity: 100,
+        quickOpacity: 100,
+        snoozePresets: DEFAULT_SNOOZE_PRESETS.slice()
+      }
+    };
     const parsed = this.readStoreFile();
     if (parsed && typeof parsed === 'object') {
       base.tasks = Array.isArray(parsed.tasks) ? parsed.tasks.map(normalizeTask) : [];
@@ -121,9 +185,14 @@ class Store {
       const existing = legacyFile ? base.settings.customSounds.find((item) => item.file === legacyFile) : null;
       base.settings.notificationSound = existing ? existing.id : 'soft';
     }
-    base.settings.notificationTagSounds = sanitizeTagSounds(base.settings.notificationTagSounds, base.settings.customSounds);
+    base.settings.notificationTagSounds = sanitizeTagSounds(
+      base.settings.notificationTagSounds,
+      base.settings.customSounds
+    );
     base.settings.customSound = null;
     Object.assign(base.settings, normalizeOverdueSettings(base.settings));
+    Object.assign(base.settings, normalizeAppearanceSettings(base.settings));
+    base.settings.snoozePresets = normalizeSnoozePresets(base.settings.snoozePresets);
     base.schemaVersion = SCHEMA_VERSION;
     return base;
   }
@@ -164,7 +233,8 @@ class Store {
 
   newestBackup() {
     try {
-      const files = fs.readdirSync(this.backupDir)
+      const files = fs
+        .readdirSync(this.backupDir)
         .filter((name) => /^pixel-planner-\d{4}-\d{2}-\d{2}\.json$/.test(name))
         .sort();
       if (!files.length) return null;
@@ -281,10 +351,13 @@ class Store {
     const attempt = (this.saveRetryCount || 0) + 1;
     this.saveRetryCount = attempt;
     if (attempt > 5) return;
-    this.retryTimer = setTimeout(() => {
-      this.retryTimer = null;
-      this.saveAsync();
-    }, Math.min(5000, 200 * attempt * attempt));
+    this.retryTimer = setTimeout(
+      () => {
+        this.retryTimer = null;
+        this.saveAsync();
+      },
+      Math.min(5000, 200 * attempt * attempt)
+    );
   }
 
   getSettings() {
@@ -297,21 +370,29 @@ class Store {
       next.customSounds = sanitizeCustomSounds(next.customSounds);
     }
     if (next.notificationTagSounds !== undefined || next.customSounds !== undefined) {
-      const custom = next.customSounds !== undefined
-        ? next.customSounds
-        : (Array.isArray(this.data.settings.customSounds) ? this.data.settings.customSounds : []);
-      const tagSounds = next.notificationTagSounds !== undefined
-        ? next.notificationTagSounds
-        : this.data.settings.notificationTagSounds;
+      const custom =
+        next.customSounds !== undefined
+          ? next.customSounds
+          : Array.isArray(this.data.settings.customSounds)
+            ? this.data.settings.customSounds
+            : [];
+      const tagSounds =
+        next.notificationTagSounds !== undefined
+          ? next.notificationTagSounds
+          : this.data.settings.notificationTagSounds;
       next.notificationTagSounds = sanitizeTagSounds(tagSounds, custom);
     }
     this.data.settings = { ...this.data.settings, ...next };
     Object.assign(this.data.settings, normalizeOverdueSettings(this.data.settings));
+    Object.assign(this.data.settings, normalizeAppearanceSettings(this.data.settings));
+    this.data.settings.snoozePresets = normalizeSnoozePresets(this.data.settings.snoozePresets);
     this.scheduleSave();
   }
 
   hideTag(tag) {
-    const clean = String(tag || '').trim().slice(0, 24);
+    const clean = String(tag || '')
+      .trim()
+      .slice(0, 24);
     const current = Array.isArray(this.data.settings.hiddenTags) ? this.data.settings.hiddenTags : [];
     if (!clean) return current;
     if (!current.some((item) => item.toLowerCase() === clean.toLowerCase())) {
@@ -365,10 +446,12 @@ class Store {
   }
 
   addTask(input) {
-    const title = String(input.title || '').trim().slice(0, 140);
+    const title = String(input.title || '')
+      .trim()
+      .slice(0, 140);
     if (!title) throw new Error('title required');
     const notify = input.notify !== false;
-    const date = isDateString(input.date) ? input.date : (input.date === null ? null : todayString());
+    const date = isDateString(input.date) ? input.date : input.date === null ? null : todayString();
     const recurrence = date && RECURRENCES.has(input.recurrence) ? input.recurrence : 'none';
     const recurrenceInterval = recurrence === 'everyN' ? normalizeInterval(input.recurrenceInterval) : null;
     const recurrenceDay = recurrence === 'monthly' ? normalizeRecurrenceDay(input.recurrenceDay, date) : null;
@@ -377,7 +460,9 @@ class Store {
       title,
       date,
       time: date && isTimeString(input.time) ? input.time : null,
-      note: String(input.note || '').trim().slice(0, 1000),
+      note: String(input.note || '')
+        .trim()
+        .slice(0, 1000),
       recurrence,
       recurrenceInterval,
       recurrenceDay,
@@ -404,25 +489,38 @@ class Store {
   updateTask(id, input) {
     const task = this.getTask(id);
     if (!task) return null;
-    const title = String(input.title != null ? input.title : task.title).trim().slice(0, 140);
+    const title = String(input.title != null ? input.title : task.title)
+      .trim()
+      .slice(0, 140);
     if (!title) return null;
     const notify = input.notify !== undefined ? input.notify !== false : task.notify !== false;
     const dateRaw = input.date !== undefined ? input.date : task.date;
-    const date = dateRaw === null ? null : (isDateString(dateRaw) ? dateRaw : todayString());
+    const date = dateRaw === null ? null : isDateString(dateRaw) ? dateRaw : todayString();
     const timeRaw = input.time !== undefined ? input.time : task.time;
     const time = date && isTimeString(timeRaw) ? timeRaw : null;
     const recurrence = date
-      ? (RECURRENCES.has(input.recurrence) ? input.recurrence : (RECURRENCES.has(task.recurrence) ? task.recurrence : 'none'))
+      ? RECURRENCES.has(input.recurrence)
+        ? input.recurrence
+        : RECURRENCES.has(task.recurrence)
+          ? task.recurrence
+          : 'none'
       : 'none';
     const intervalSource = input.recurrenceInterval !== undefined ? input.recurrenceInterval : task.recurrenceInterval;
     const recurrenceInterval = recurrence === 'everyN' ? normalizeInterval(intervalSource) : null;
-    const recurrenceDay = recurrence === 'monthly'
-      ? normalizeRecurrenceDay(
-          input.recurrenceDay !== undefined ? input.recurrenceDay : (date !== task.date ? date : task.recurrenceDay),
-          date
-        )
-      : null;
-    const scheduleChanged = date !== task.date || time !== task.time || recurrence !== task.recurrence || recurrenceInterval !== (task.recurrenceInterval || null) || recurrenceDay !== (task.recurrenceDay || null) || notify !== (task.notify !== false);
+    const recurrenceDay =
+      recurrence === 'monthly'
+        ? normalizeRecurrenceDay(
+            input.recurrenceDay !== undefined ? input.recurrenceDay : date !== task.date ? date : task.recurrenceDay,
+            date
+          )
+        : null;
+    const scheduleChanged =
+      date !== task.date ||
+      time !== task.time ||
+      recurrence !== task.recurrence ||
+      recurrenceInterval !== (task.recurrenceInterval || null) ||
+      recurrenceDay !== (task.recurrenceDay || null) ||
+      notify !== (task.notify !== false);
     task.title = title;
     task.date = date;
     task.time = time;
@@ -433,7 +531,10 @@ class Store {
     if (input.important !== undefined) task.important = !!input.important;
     if (input.tags !== undefined) task.tags = sanitizeTags(input.tags);
     if (input.order !== undefined) task.order = Number.isFinite(input.order) ? input.order : null;
-    if (input.note !== undefined) task.note = String(input.note || '').trim().slice(0, 1000);
+    if (input.note !== undefined)
+      task.note = String(input.note || '')
+        .trim()
+        .slice(0, 1000);
     if (input.tags !== undefined) this.revealTags(task.tags);
     if (scheduleChanged) {
       task.notifiedFor = null;
@@ -556,10 +657,12 @@ class Store {
     const id = typeof snapshot.id === 'string' && snapshot.id ? snapshot.id : crypto.randomUUID();
     const existing = this.getTask(id);
     if (existing) return existing;
-    const title = String(snapshot.title || '').trim().slice(0, 140);
+    const title = String(snapshot.title || '')
+      .trim()
+      .slice(0, 140);
     if (!title) return null;
     const notify = snapshot.notify !== false;
-    const date = isDateString(snapshot.date) ? snapshot.date : (snapshot.date === null ? null : todayString());
+    const date = isDateString(snapshot.date) ? snapshot.date : snapshot.date === null ? null : todayString();
     const recurrence = date && RECURRENCES.has(snapshot.recurrence) ? snapshot.recurrence : 'none';
     const recurrenceInterval = recurrence === 'everyN' ? normalizeInterval(snapshot.recurrenceInterval) : null;
     const recurrenceDay = recurrence === 'monthly' ? normalizeRecurrenceDay(snapshot.recurrenceDay, date) : null;
@@ -569,7 +672,9 @@ class Store {
       title,
       date,
       time: date && isTimeString(snapshot.time) ? snapshot.time : null,
-      note: String(snapshot.note || '').trim().slice(0, 1000),
+      note: String(snapshot.note || '')
+        .trim()
+        .slice(0, 1000),
       recurrence,
       recurrenceInterval,
       recurrenceDay,
@@ -578,7 +683,7 @@ class Store {
       tags: sanitizeTags(snapshot.tags),
       order: Number.isFinite(snapshot.order) ? snapshot.order : null,
       done: !!snapshot.done,
-      doneAt: snapshot.done ? (snapshot.doneAt || new Date().toISOString()) : null,
+      doneAt: snapshot.done ? snapshot.doneAt || new Date().toISOString() : null,
       archived: snapshot.archived === true,
       archivedAt: normalizeArchivedAt(snapshot.archivedAt, snapshot.archived === true),
       notifiedFor: snapshot.notifiedFor || null,
@@ -771,7 +876,9 @@ function normalizeInterval(value) {
 function normalizeRecurrenceDay(value, date) {
   const day = Number(value);
   if (Number.isFinite(day) && day >= 1 && day <= 31) return Math.round(day);
-  const parts = String(date || '').split('-').map(Number);
+  const parts = String(date || '')
+    .split('-')
+    .map(Number);
   return parts[2] >= 1 && parts[2] <= 31 ? parts[2] : null;
 }
 
@@ -784,7 +891,9 @@ function nextRecurrenceDate(dateStr, recurrence, interval, anchorDay) {
 }
 
 function dueMs(task) {
-  const [y, m, d] = String(task.date || '').split('-').map(Number);
+  const [y, m, d] = String(task.date || '')
+    .split('-')
+    .map(Number);
   if (!y || !m || !d) return null;
   const [hh, mm] = (task.time || DEFAULT_REMINDER_TIME).split(':').map(Number);
   const dt = new Date(y, m - 1, d, hh || 0, mm || 0, 0, 0);
@@ -831,10 +940,12 @@ function normalizeTask(raw) {
 
 function normalizeImportedTask(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const title = String(raw.title || '').trim().slice(0, 140);
+  const title = String(raw.title || '')
+    .trim()
+    .slice(0, 140);
   if (!title) return null;
   const notify = raw.notify !== false;
-  const date = isDateString(raw.date) ? raw.date : (raw.date === null ? null : todayString());
+  const date = isDateString(raw.date) ? raw.date : raw.date === null ? null : todayString();
   const recurrence = date && RECURRENCES.has(raw.recurrence) ? raw.recurrence : 'none';
   const recurrenceInterval = recurrence === 'everyN' ? normalizeInterval(raw.recurrenceInterval) : null;
   const recurrenceDay = recurrence === 'monthly' ? normalizeRecurrenceDay(raw.recurrenceDay, date) : null;
@@ -843,7 +954,9 @@ function normalizeImportedTask(raw) {
     title,
     date,
     time: date && isTimeString(raw.time) ? raw.time : null,
-    note: String(raw.note || '').trim().slice(0, 1000),
+    note: String(raw.note || '')
+      .trim()
+      .slice(0, 1000),
     recurrence,
     recurrenceInterval,
     recurrenceDay,
@@ -868,7 +981,9 @@ function sanitizeTags(value) {
   const seen = new Set();
   const tags = [];
   for (const item of list) {
-    const tag = String(item || '').trim().slice(0, MAX_TAG_LENGTH);
+    const tag = String(item || '')
+      .trim()
+      .slice(0, MAX_TAG_LENGTH);
     if (!tag) continue;
     const key = tag.toLowerCase();
     if (seen.has(key)) continue;

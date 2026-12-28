@@ -28,7 +28,9 @@ function applyAutostart(enabled) {
         return;
       }
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      const exec = executablePath().replace(/%/g, '%%').replace(/(["\\])/g, '\\$1');
+      const exec = executablePath()
+        .replace(/%/g, '%%')
+        .replace(/(["\\])/g, '\\$1');
       const content = [
         '[Desktop Entry]',
         'Type=Application',

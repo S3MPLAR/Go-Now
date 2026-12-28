@@ -27,34 +27,34 @@ npm run mcp:smoke  # MCP: init → list → add_tasks → update → delete
 $env:PP_DEBUG="1"; $env:PP_QUIT_AFTER="15000"; npm start
 ```
 
-| Переменная | Назначение |
-|---|---|
-| `PP_DEBUG=1` | включает `pp-debug.log` и отладочные хуки |
-| `PP_QUIT_AFTER=<мс>` | авто-выход через N мс |
-| `PP_NOLOCK=1` | не требовать single-instance lock (для тестов при запущенном экземпляре) |
-| `GONOW_USER_DATA=<путь>` | изолированная папка данных для smoke/e2e |
-| `PP_CRASHTEST=1` | краш рендерера планера и проверка восстановления |
-| `PP_SCREENSHOT=1` | снимки окон в папку данных (`shot-*.png`) |
-| `PP_SHOT_AT=<мс>` | снимок виджета через N мс |
-| `PP_SETTINGS=1` | открыть настройки планера |
-| `PP_LANG=ru\|en` | переключить язык |
-| `PP_DRAG=1`, `PP_RESIZE=1` | тесты перетаскивания и изменения размера |
-| `PP_NOPIN=1` | не закреплять виджет на столе |
-| `PP_UITEST=1`, `PP_ADDTEST=1`, `PP_DATATEST=1` | сценарии UI и данных |
-| `PP_PINMODE=plain\|raise\|framechanged` | режим закрепления |
-| `PP_WATCHDOG_MS=<мс>` | интервал watchdog закрепления |
-| `PP_HOTKEYTEST=1`, `PP_HOTKEYTOGGLE=1`, `PP_HOTKEYVIEW=1` | проверка хоткея |
-| `PP_QUICKHOTKEYTEST=1` | проверка быстрой клавиши, конфликта и сброса |
-| `PP_SOUNDTEST=1` | проверка выбора звука уведомления |
-| `PP_VOLUMETEST=1` | проверка ползунка громкости мышью на 0% и 100% |
-| `PP_PINTEST=1` | скрыть, вернуть и пересоздать виджет с повторным закреплением |
-| `PP_PICKERTEST=1`, `PP_PICKERHOLD=date\|time\|widget` | проверка пикеров |
-| `PP_NOTETEST=1`, `PP_MAXTEST=1`, `PP_REMINDER=1` | проверка заметки, разворота окна, напоминания |
-| `PP_REMINDERTEST=1` | повторный показ отложенного напоминания |
-| `PP_SEARCHTEST=1`, `PP_UNDOTEST=1`, `PP_STATSTEST=1` | проверка поиска, отмены и статистики |
-| `PP_QUICKTEST=1` | сценарий быстрого добавления (`Ctrl+Alt+Space`)
-| `PP_PLATFORMTEST=1` | проверка платформенных настроек (pin/on-top)
-| `PP_TAGTEST=1`, `PP_REPEATTEST=1` | проверка списка тегов и выбора повтора
+| Переменная                                                | Назначение                                                               |
+| --------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `PP_DEBUG=1`                                              | включает `pp-debug.log` и отладочные хуки                                |
+| `PP_QUIT_AFTER=<мс>`                                      | авто-выход через N мс                                                    |
+| `PP_NOLOCK=1`                                             | не требовать single-instance lock (для тестов при запущенном экземпляре) |
+| `GONOW_USER_DATA=<путь>`                                  | изолированная папка данных для smoke/e2e                                 |
+| `PP_CRASHTEST=1`                                          | краш рендерера планера и проверка восстановления                         |
+| `PP_SCREENSHOT=1`                                         | снимки окон в папку данных (`shot-*.png`)                                |
+| `PP_SHOT_AT=<мс>`                                         | снимок виджета через N мс                                                |
+| `PP_SETTINGS=1`                                           | открыть настройки планера                                                |
+| `PP_LANG=ru\|en`                                          | переключить язык                                                         |
+| `PP_DRAG=1`, `PP_RESIZE=1`                                | тесты перетаскивания и изменения размера                                 |
+| `PP_NOPIN=1`                                              | не закреплять виджет на столе                                            |
+| `PP_UITEST=1`, `PP_ADDTEST=1`, `PP_DATATEST=1`            | сценарии UI и данных                                                     |
+| `PP_PINMODE=plain\|raise\|framechanged`                   | режим закрепления                                                        |
+| `PP_WATCHDOG_MS=<мс>`                                     | интервал watchdog закрепления                                            |
+| `PP_HOTKEYTEST=1`, `PP_HOTKEYTOGGLE=1`, `PP_HOTKEYVIEW=1` | проверка хоткея                                                          |
+| `PP_QUICKHOTKEYTEST=1`                                    | проверка быстрой клавиши, конфликта и сброса                             |
+| `PP_SOUNDTEST=1`                                          | проверка выбора звука уведомления                                        |
+| `PP_VOLUMETEST=1`                                         | проверка ползунка громкости мышью на 0% и 100%                           |
+| `PP_PINTEST=1`                                            | скрыть, вернуть и пересоздать виджет с повторным закреплением            |
+| `PP_PICKERTEST=1`, `PP_PICKERHOLD=date\|time\|widget`     | проверка пикеров                                                         |
+| `PP_NOTETEST=1`, `PP_MAXTEST=1`, `PP_REMINDER=1`          | проверка заметки, разворота окна, напоминания                            |
+| `PP_REMINDERTEST=1`                                       | повторный показ отложенного напоминания                                  |
+| `PP_SEARCHTEST=1`, `PP_UNDOTEST=1`, `PP_STATSTEST=1`      | проверка поиска, отмены и статистики                                     |
+| `PP_QUICKTEST=1`                                          | сценарий быстрого добавления (`Ctrl+Alt+Space`)                          |
+| `PP_PLATFORMTEST=1`                                       | проверка платформенных настроек (pin/on-top)                             |
+| `PP_TAGTEST=1`, `PP_REPEATTEST=1`                         | проверка списка тегов и выбора повтора                                   |
 
 Отладочные снимки и `pp-debug.log` пишутся в папку данных приложения.
 
@@ -137,6 +137,7 @@ npm run dist:mac  # dmg + zip (только на macOS)
 `npm run icons` пересобирает их на Windows (PowerShell).
 
 Результат:
+
 - `dist/gonow-<version>-setup.exe`, `dist/gonow-<version>-portable.exe`;
 - `dist/gonow-<version>-linux-<arch>.AppImage`, `dist/gonow-<version>-linux-<arch>.deb`;
 - `dist/gonow-<version>-mac-<arch>.dmg`, `dist/gonow-<version>-mac-<arch>.zip`.
@@ -165,6 +166,7 @@ GitHub Release по тегу `v*`. macOS собирается без подпи�
 ## Данные
 
 Папка данных (`app.getPath('userData')`):
+
 - Windows: `%APPDATA%\Go, Now!\`
 - macOS: `~/Library/Application Support/Go, Now!/`
 - Linux: `~/.config/Go, Now!/`

@@ -18,6 +18,56 @@
     return parts ? `${pad(parts.d)}.${pad(parts.m + 1)}.${parts.y}` : '';
   }
 
+  function parseDateText(value) {
+    const digits = String(value || '').replace(/\D/g, '');
+    if (!digits) return null;
+    let year;
+    let month;
+    let day;
+    if (digits.length === 8) {
+      day = Number(digits.slice(0, 2));
+      month = Number(digits.slice(2, 4));
+      year = Number(digits.slice(4, 8));
+    } else if (digits.length === 6) {
+      day = Number(digits.slice(0, 2));
+      month = Number(digits.slice(2, 4));
+      year = 2000 + Number(digits.slice(4, 6));
+    } else if (digits.length === 4) {
+      day = Number(digits.slice(0, 2));
+      month = Number(digits.slice(2, 4));
+      year = new Date().getFullYear();
+    } else {
+      return null;
+    }
+    if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return null;
+    if (year < 1900 || year > 2200 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+    const date = new Date(year, month - 1, day, 12, 0, 0, 0);
+    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
+    return `${year}-${pad(month)}-${pad(day)}`;
+  }
+
+  function parseTimeText(value) {
+    const digits = String(value || '').replace(/\D/g, '');
+    if (!digits) return null;
+    let hour;
+    let minute;
+    if (digits.length <= 2) {
+      hour = Number(digits);
+      minute = 0;
+    } else if (digits.length === 3) {
+      hour = Number(digits.slice(0, 1));
+      minute = Number(digits.slice(1, 3));
+    } else if (digits.length === 4) {
+      hour = Number(digits.slice(0, 2));
+      minute = Number(digits.slice(2, 4));
+    } else {
+      return null;
+    }
+    if (!Number.isFinite(hour) || !Number.isFinite(minute) || hour < 0 || hour > 23 || minute < 0 || minute > 59)
+      return null;
+    return `${pad(hour)}:${pad(minute)}`;
+  }
+
   function get(input) {
     if (!input) return '';
     if (input.dataset.pickerReady === '1') return input.dataset.value || '';
@@ -29,6 +79,7 @@
     const next = value || '';
     if (input.dataset.pickerReady === '1') {
       input.dataset.value = next;
+      input.dataset.committed = next;
       input.value = input.dataset.picker === 'date' ? formatDate(next) : next;
     } else {
       input.value = next;
@@ -90,11 +141,12 @@
     if (!input || input.disabled) return;
     close();
     const popup = document.createElement('div');
-    popup.className = kind === 'date'
-      ? 'picker-popup picker-calendar'
-      : kind === 'time'
-        ? 'picker-popup picker-time'
-        : 'picker-popup picker-tags';
+    popup.className =
+      kind === 'date'
+        ? 'picker-popup picker-calendar'
+        : kind === 'time'
+          ? 'picker-popup picker-time'
+          : 'picker-popup picker-tags';
     if (kind === 'date') buildCalendar(input, popup);
     else if (kind === 'time') buildTime(input, popup);
     else if (kind === 'tags') buildTags(input, popup, options.tags || [], options.onHide);
@@ -113,6 +165,7 @@
       input.focus({ preventScroll: true });
       return;
     }
+    if (options.keepFocus) return;
     const focusTarget = popup.querySelector('.pp-day.selected, .pp-item.selected, .pp-day.today');
     if (focusTarget) focusTarget.focus({ preventScroll: true });
   }
@@ -155,7 +208,12 @@
     }
 
     function isSelected(date) {
-      return !!selected && date.getFullYear() === selected.y && date.getMonth() === selected.m && date.getDate() === selected.d;
+      return (
+        !!selected &&
+        date.getFullYear() === selected.y &&
+        date.getMonth() === selected.m &&
+        date.getDate() === selected.d
+      );
     }
 
     function render() {
@@ -247,8 +305,14 @@
       return { column, body, items };
     }
 
-    const hours = makeColumn('picker.hours', Array.from({ length: 24 }, (_, i) => i));
-    const minutes = makeColumn('picker.minutes', Array.from({ length: 60 }, (_, i) => i));
+    const hours = makeColumn(
+      'picker.hours',
+      Array.from({ length: 24 }, (_, i) => i)
+    );
+    const minutes = makeColumn(
+      'picker.minutes',
+      Array.from({ length: 60 }, (_, i) => i)
+    );
 
     function paint() {
       hours.items.forEach((item) => item.classList.toggle('selected', Number(item.dataset.value) === selectedHour));
@@ -475,6 +539,27 @@
     });
   }
 
+  function commitManual(input) {
+    if (!input) return;
+    const kind = input.dataset.picker;
+    const raw = String(input.value || '').trim();
+    if (!raw) {
+      if (input.dataset.value !== '') {
+        set(input, '');
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      } else {
+        set(input, '');
+      }
+      return;
+    }
+    const parsed = kind === 'date' ? parseDateText(raw) : parseTimeText(raw);
+    if (parsed) {
+      set(input, parsed);
+    } else {
+      set(input, input.dataset.committed || '');
+    }
+  }
+
   function enhance(input) {
     if (input.dataset.pickerReady === '1') return;
     const kind = input.type;
@@ -483,21 +568,71 @@
     input.dataset.picker = kind;
     input.dataset.pickerReady = '1';
     input.type = 'text';
-    input.readOnly = true;
     input.classList.add('picker-input');
     const field = document.createElement('span');
     field.className = `picker-field ${kind}`;
     input.parentNode.insertBefore(field, input);
     field.appendChild(input);
+    set(input, initial);
+    input.addEventListener('focus', () => {
+      input.select();
+    });
     input.addEventListener('click', () => {
       if (active && active.kind === kind && active.input === input) {
         close();
         return;
       }
-      open(input, kind);
+      open(input, kind, { keepFocus: true });
+    });
+    input.addEventListener('input', () => {
+      if (active && active.input === input) close();
+      let raw = String(input.value || '');
+      if (kind === 'date' && raw) {
+        const selection = typeof input.selectionStart === 'number' ? input.selectionStart : raw.length;
+        const digitsBefore = raw.slice(0, selection).replace(/\D/g, '').length;
+        const digits = raw.replace(/\D/g, '').slice(0, 8);
+        let formatted = digits;
+        if (digits.length > 4) formatted = `${digits.slice(0, 2)}.${digits.slice(2, 4)}.${digits.slice(4)}`;
+        else if (digits.length > 2) formatted = `${digits.slice(0, 2)}.${digits.slice(2)}`;
+        if (input.value !== formatted) {
+          input.value = formatted;
+          let caret = 0;
+          let seen = 0;
+          while (caret < formatted.length && seen < digitsBefore) {
+            if (/\d/.test(formatted[caret])) seen += 1;
+            caret += 1;
+          }
+          input.setSelectionRange(caret, caret);
+        }
+        raw = formatted;
+      }
+      raw = raw.trim();
+      if (!raw) {
+        if (input.dataset.value !== '' || input.dataset.committed !== '') {
+          input.dataset.value = '';
+          input.dataset.committed = '';
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        return;
+      }
+      const parsed = kind === 'date' ? parseDateText(raw) : parseTimeText(raw);
+      if (parsed && input.dataset.value !== parsed) {
+        input.dataset.value = parsed;
+        input.dataset.committed = parsed;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+    input.addEventListener('blur', () => {
+      commitManual(input);
     });
     input.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        commitManual(input);
+        close();
+        return;
+      }
+      if (event.key === ' ' || event.key === 'ArrowDown') {
         event.preventDefault();
         if (active && active.kind === kind && active.input === input) {
           close();
@@ -506,7 +641,6 @@
         open(input, kind);
       }
     });
-    set(input, initial);
   }
 
   function init() {

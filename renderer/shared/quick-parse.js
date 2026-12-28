@@ -94,7 +94,9 @@
   }
 
   function matchTime(text) {
-    let match = /(^|[\s,;])(?:в|at)\s+(\d{1,2})(?::(\d{2}))?\s*(утра|дня|вечера|ночи|am|pm)?(?=$|[\s,;.!?])/iu.exec(text);
+    let match = /(^|[\s,;])(?:в|at)\s+(\d{1,2})(?::(\d{2}))?\s*(утра|дня|вечера|ночи|am|pm)?(?=$|[\s,;.!?])/iu.exec(
+      text
+    );
     if (match) {
       const hour = applySuffix(Number(match[2]), (match[4] || '').toLowerCase());
       const minute = match[3] ? Number(match[3]) : 0;
@@ -139,7 +141,7 @@
     return null;
   }
 
-  function parseQuickAdd(raw, now, language) {
+  function parseQuickAdd(raw, now, _language) {
     const base = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
     let text = String(raw || '');
     const result = {

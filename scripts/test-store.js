@@ -71,17 +71,26 @@ assert(!due.some((task) => task.id === undated.id), 'no-due task never due');
 assert(!due.some((task) => task.id === muted.id), 'no-notify task never due');
 
 const todayDue = store.addTask({ title: 'due', date: T, time: '00:01' });
-assert(store.dueTasks(Date.now()).some((task) => task.id === todayDue.id), 'task due today is reported');
+assert(
+  store.dueTasks(Date.now()).some((task) => task.id === todayDue.id),
+  'task due today is reported'
+);
 
 const missedOld = store.addTask({ title: 'missed old', date: addDays(T, -2) });
 const missedFar = store.addTask({ title: 'missed far', date: addDays(T, -8) });
 const missedRecent = store.addTask({ title: 'missed recent', date: T, time: '00:01' });
 const missed = store.missedTasks(Date.now(), 7);
-assert(missed.some((task) => task.id === missedOld.id), 'missed task within 7 days reported');
+assert(
+  missed.some((task) => task.id === missedOld.id),
+  'missed task within 7 days reported'
+);
 assert(!missed.some((task) => task.id === missedFar.id), 'task older than 7 days not reported');
 assert(!missed.some((task) => task.id === missedRecent.id), 'recent task not in missed digest');
 store.markNotified(missedOld.id);
-assert(!store.missedTasks(Date.now(), 7).some((task) => task.id === missedOld.id), 'notified task excluded from missed');
+assert(
+  !store.missedTasks(Date.now(), 7).some((task) => task.id === missedOld.id),
+  'notified task excluded from missed'
+);
 
 const daily = store.addTask({ title: 'D', date: T, recurrence: 'daily' });
 store.setDone(daily.id, true);
@@ -126,7 +135,11 @@ store.setDone(archivedParent.id, true);
 const archivedChild = store.getTask(store.getTask(archivedParent.id).spawnedId);
 store.archiveTask(archivedParent.id);
 assert.equal(archivedChild.archived, false, 'next recurrence is not archived');
-assert.equal(store.listTasks().some((task) => task.id === archivedChild.id), true, 'next recurrence stays active');
+assert.equal(
+  store.listTasks().some((task) => task.id === archivedChild.id),
+  true,
+  'next recurrence stays active'
+);
 store.unarchiveTask(archivedParent.id);
 store.setDone(archivedParent.id, false);
 
@@ -181,6 +194,27 @@ assert.deepEqual(store.getSettings().notificationTagSounds, {}, 'tag sounds defa
 assert.equal(store.getSettings().customSound, null, 'legacy custom sound cleared');
 assert.equal(store.getSettings().quickHotkey, 'CommandOrControl+Alt+Space', 'quick hotkey default');
 assert.deepEqual(store.getSettings().hiddenTags, [], 'hidden tags default');
+assert.deepEqual(store.getSettings().snoozePresets, [10], 'snooze presets default to +10 only');
+assert.equal(store.getSettings().fontFamily, '', 'font family default empty');
+assert.equal(store.getSettings().widgetOpacity, 100, 'widget opacity default');
+assert.equal(store.getSettings().quickOpacity, 100, 'quick opacity default');
+
+store.setSettings({
+  snoozePresets: [0, -5, 10, '10', 30, 1e9, 'abc', 60, 120, 180, 240, 300, 360],
+  fontFamily: '  Segoe UI  ',
+  widgetOpacity: 10,
+  quickOpacity: 150.6
+});
+assert.deepEqual(
+  store.getSettings().snoozePresets,
+  [1, 10, 30, 527040, 60, 120, 180, 240],
+  'snooze presets clamped, deduped, ordered and capped'
+);
+assert.equal(store.getSettings().fontFamily, 'Segoe UI', 'font family trimmed on save');
+assert.equal(store.getSettings().widgetOpacity, 30, 'widget opacity clamped to minimum');
+assert.equal(store.getSettings().quickOpacity, 100, 'quick opacity clamped to maximum');
+store.setSettings({ snoozePresets: [] });
+assert.deepEqual(store.getSettings().snoozePresets, [10], 'empty snooze presets fallback to +10');
 
 store.hideTag('дом');
 store.hideTag('Дом');
@@ -208,12 +242,18 @@ const active = store.addTask({ title: 'still active' });
 assert.equal(store.archiveDone(30), 1, 'archiveDone moves only old done tasks');
 assert.equal(store.getTask(oldDone.id).archived, true, 'old done archived');
 assert(!store.listTasks().some((task) => task.id === oldDone.id), 'archived task hidden from listTasks');
-assert(store.listArchived().some((task) => task.id === oldDone.id), 'archived task listed separately');
+assert(
+  store.listArchived().some((task) => task.id === oldDone.id),
+  'archived task listed separately'
+);
 assert(!store.dueTasks(Date.now()).some((task) => task.id === oldDone.id), 'archived task never due');
 assert.equal(store.getTask(recentDone.id).archived, false, 'recent done kept active');
 assert(store.getTask(active.id), 'active kept');
 assert.equal(store.unarchiveTask(oldDone.id).archived, false, 'archived task restored');
-assert(store.listTasks().some((task) => task.id === oldDone.id), 'restored task visible again');
+assert(
+  store.listTasks().some((task) => task.id === oldDone.id),
+  'restored task visible again'
+);
 
 store.archiveTask(recentDone.id);
 assert.equal(store.getTask(recentDone.id).archived, true, 'manual archive works');
@@ -240,7 +280,10 @@ fs.writeFileSync(recoverFile, '{ broken', 'utf8');
 const recovered = new Store(recoverDir);
 assert.equal(recovered.listTasks().length, 1, 'recovers from .bak');
 assert.equal(recovered.listTasks()[0].title, 'from backup', 'recovered task matches');
-assert(fs.readdirSync(recoverDir).some((name) => name.includes('.corrupt-')), 'corrupt file quarantined');
+assert(
+  fs.readdirSync(recoverDir).some((name) => name.includes('.corrupt-')),
+  'corrupt file quarantined'
+);
 
 const dailyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gonow-daily-'));
 const dailyStore = new Store(dailyDir);
@@ -296,12 +339,20 @@ assert.deepEqual(
   'tag sounds sanitized and tag keys normalized'
 );
 migrated.setSettings({ customSounds: [] });
-assert.deepEqual(migrated.getSettings().notificationTagSounds, { important: 'click' }, 'tag sounds pruned with custom sounds');
+assert.deepEqual(
+  migrated.getSettings().notificationTagSounds,
+  { important: 'click' },
+  'tag sounds pruned with custom sounds'
+);
 
 const legacyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gonow-legacy-'));
 fs.writeFileSync(
   path.join(legacyDir, 'pixel-planner.json'),
-  JSON.stringify({ schemaVersion: 2, tasks: [{ id: 'legacy', title: 'legacy', date: '2030-01-01', done: true }], settings: {} }),
+  JSON.stringify({
+    schemaVersion: 2,
+    tasks: [{ id: 'legacy', title: 'legacy', date: '2030-01-01', done: true }],
+    settings: {}
+  }),
   'utf8'
 );
 const legacyStore = new Store(legacyDir);

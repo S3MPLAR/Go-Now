@@ -16,28 +16,19 @@ const settings = {
   }
 };
 
-assert.equal(
-  resolveTaskSound({ important: true, tags: ['звонок'] }, settings),
-  'pulse',
-  'important binding wins'
-);
+assert.equal(resolveTaskSound({ important: true, tags: ['звонок'] }, settings), 'pulse', 'important binding wins');
 assert.equal(
   resolveTaskSound({ important: false, tags: ['Работа', 'звонок'] }, settings),
   'bell',
   'first matching task tag wins'
 );
+assert.equal(resolveTaskSound({ tags: ['звонок'] }, settings), 'custom-a', 'custom sound binding works');
+assert.equal(resolveTaskSound({ tags: ['неизвестный'] }, settings), 'soft', 'general sound fallback');
 assert.equal(
-  resolveTaskSound({ tags: ['звонок'] }, settings),
-  'custom-a',
-  'custom sound binding works'
-);
-assert.equal(
-  resolveTaskSound({ tags: ['неизвестный'] }, settings),
-  'soft',
-  'general sound fallback'
-);
-assert.equal(
-  resolveTaskSound({ important: true, tags: ['звонок'] }, { ...settings, notificationTagSounds: { 'tag:звонок': 'click' } }),
+  resolveTaskSound(
+    { important: true, tags: ['звонок'] },
+    { ...settings, notificationTagSounds: { 'tag:звонок': 'click' } }
+  ),
   'click',
   'missing important binding falls through to tag'
 );

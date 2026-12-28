@@ -15,7 +15,8 @@ if (!patterns[target]) {
 }
 
 const dir = path.join(process.cwd(), 'dist');
-const files = fs.readdirSync(dir)
+const files = fs
+  .readdirSync(dir)
   .filter((name) => patterns[target].some((re) => re.test(name)))
   .sort();
 
@@ -25,7 +26,10 @@ if (!files.length) {
 }
 
 const lines = files.map((name) => {
-  const hash = crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, name))).digest('hex');
+  const hash = crypto
+    .createHash('sha256')
+    .update(fs.readFileSync(path.join(dir, name)))
+    .digest('hex');
   return `${hash}  ${name}`;
 });
 fs.writeFileSync(path.join(dir, `SHA256SUMS-${target}.txt`), `${lines.join('\n')}\n`, 'utf8');

@@ -1,4 +1,19 @@
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, screen, shell, dialog, globalShortcut, clipboard, session, powerMonitor, Notification } = require('electron');
+const {
+  app,
+  BrowserWindow,
+  ipcMain,
+  Tray,
+  Menu,
+  nativeImage,
+  screen,
+  shell,
+  dialog,
+  globalShortcut,
+  clipboard,
+  session,
+  powerMonitor,
+  Notification
+} = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const net = require('node:net');
@@ -6,6 +21,7 @@ const crypto = require('node:crypto');
 const { fileURLToPath } = require('node:url');
 const Store = require('./src/store');
 const { buildExport, parseImport } = require('./src/data-transfer');
+const { buildICS, parseICS, buildCSV, buildMarkdown } = require('./src/export-formats');
 const { pinToDesktop, isPinnedToDesktop, backend: pinBackend } = require('./src/pin');
 const { resolveTaskSound } = require('./src/sound-routing');
 const platform = require('./src/platform');
@@ -249,7 +265,8 @@ function captureWindow(win, filename) {
   if (!DEBUG || process.env.PP_SCREENSHOT !== '1' || !win || win.isDestroyed()) return;
   setTimeout(() => {
     if (!win || win.isDestroyed()) return;
-    win.webContents.capturePage()
+    win.webContents
+      .capturePage()
       .then((image) => {
         fs.writeFileSync(path.join(app.getPath('userData'), filename), image.toPNG());
         debugLog(`screenshot saved ${filename}`);
@@ -358,10 +375,13 @@ if (!gotLock) {
   app.quit();
 } else {
   if (!NO_LOCK) app.on('second-instance', () => openPlanner());
-  app.whenReady().then(init).catch((err) => {
-    debugLog(`init failed: ${err && err.stack ? err.stack : err}`);
-    setTimeout(() => app.exit(1), 50);
-  });
+  app
+    .whenReady()
+    .then(init)
+    .catch((err) => {
+      debugLog(`init failed: ${err && err.stack ? err.stack : err}`);
+      setTimeout(() => app.exit(1), 50);
+    });
 }
 
 app.on('window-all-closed', () => {
@@ -525,7 +545,9 @@ async function init() {
           debugLog(`pintest hidden ui=${JSON.stringify(hiddenUi)}`);
           const repinned = await pinWidget();
           await wait(300);
-          debugLog(`pintest repin ok=${repinned} visible=${!!(widgetWin && widgetWin.isVisible())} pinned=${widgetPinned}`);
+          debugLog(
+            `pintest repin ok=${repinned} visible=${!!(widgetWin && widgetWin.isVisible())} pinned=${widgetPinned}`
+          );
           const pinnedUi = await plannerWin.webContents.executeJavaScript(`(() => {
             const button = document.getElementById('pinBtn');
             return { text: button.textContent.trim(), disabled: button.disabled };
@@ -533,10 +555,14 @@ async function init() {
           debugLog(`pintest pinned ui=${JSON.stringify(pinnedUi)}`);
           if (widgetWin && !widgetWin.isDestroyed()) widgetWin.close();
           await wait(2200);
-          debugLog(`pintest recreated exists=${!!widgetWin} visible=${!!(widgetWin && widgetWin.isVisible())} pinned=${widgetPinned}`);
+          debugLog(
+            `pintest recreated exists=${!!widgetWin} visible=${!!(widgetWin && widgetWin.isVisible())} pinned=${widgetPinned}`
+          );
           const recreated = await pinWidget();
           await wait(300);
-          debugLog(`pintest repin2 ok=${recreated} visible=${!!(widgetWin && widgetWin.isVisible())} pinned=${widgetPinned}`);
+          debugLog(
+            `pintest repin2 ok=${recreated} visible=${!!(widgetWin && widgetWin.isVisible())} pinned=${widgetPinned}`
+          );
         } catch (err) {
           debugLog(`pintest error: ${err.message}`);
         }
@@ -547,20 +573,28 @@ async function init() {
         showQuickAdd();
         setTimeout(() => {
           if (quickWin && !quickWin.isDestroyed()) {
-            quickWin.webContents.executeJavaScript(`(() => {
+            quickWin.webContents
+              .executeJavaScript(
+                `(() => {
               const input = document.getElementById('quickInput');
               input.value = 'завтра 15:00 #работа ! тест быстрого добавления';
               input.dispatchEvent(new Event('input', { bubbles: true }));
-            })()`).catch(() => {});
+            })()`
+              )
+              .catch(() => {});
           }
         }, 900);
         setTimeout(() => captureWindow(quickWin, 'shot-quick.png'), 1500);
         setTimeout(() => {
           if (quickWin && !quickWin.isDestroyed()) {
-            quickWin.webContents.executeJavaScript(`(() => {
+            quickWin.webContents
+              .executeJavaScript(
+                `(() => {
               const input = document.getElementById('quickInput');
               input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-            })()`).catch(() => {});
+            })()`
+              )
+              .catch(() => {});
           }
         }, 2600);
         setTimeout(() => debugLog(`quicktest tasks=${store.listTasks().length}`), 3600);
@@ -574,7 +608,9 @@ async function init() {
           const exported = await exportTasksTo(file);
           const imported = await importTasksFrom(file);
           fs.unlinkSync(file);
-          debugLog(`datatest before=${before} exported=${exported} imported=${imported.count} skipped=${imported.skipped}`);
+          debugLog(
+            `datatest before=${before} exported=${exported} imported=${imported.count} skipped=${imported.skipped}`
+          );
         } catch (err) {
           debugLog(`datatest error: ${err.message}`);
         }
@@ -622,12 +658,7 @@ function createWidget() {
   const savedSize = settings.widgetSize;
   const baseX = saved ? Math.round(saved.x) : Math.round(workArea.x + workArea.width - WIDGET_WIDTH - 16);
   const baseY = saved ? Math.round(saved.y) : Math.round(workArea.y + 16);
-  const desired = clampWidgetSize(
-    savedSize && savedSize.width,
-    savedSize && savedSize.height,
-    baseX,
-    baseY
-  );
+  const desired = clampWidgetSize(savedSize && savedSize.width, savedSize && savedSize.height, baseX, baseY);
   const pos = clampWidgetPosition(baseX, baseY, desired.width, desired.height);
   const size = clampWidgetSize(desired.width, desired.height, pos.x, pos.y);
   widgetSize = { width: size.width, height: size.height };
@@ -662,9 +693,11 @@ function createWidget() {
   if (platform.isMac) {
     widgetWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
   }
+  applyWindowOpacity();
   applyWidgetOnTop(store.getSettings().widgetAlwaysOnTop === true);
 
-  widgetWin.loadFile(path.join(__dirname, 'renderer', 'widget.html'), { query: { theme: currentTheme() } })
+  widgetWin
+    .loadFile(path.join(__dirname, 'renderer', 'widget.html'), { query: { theme: currentTheme() } })
     .then(() => debugLog('widget loadFile resolved'))
     .catch((err) => debugLog(`widget loadFile rejected: ${err.message}`));
   widgetWin.webContents.on('did-start-loading', () => debugLog('widget did-start-loading'));
@@ -686,20 +719,25 @@ function createWidget() {
       try {
         const before = widgetWin.getBounds();
         debugLog(`drag test before x=${before.x} y=${before.y}`);
-        widgetWin.webContents.executeJavaScript(`(async () => {
+        widgetWin.webContents
+          .executeJavaScript(
+            `(async () => {
           const handle = document.getElementById('dragHandle');
           handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 1, screenX: 200, screenY: 200 }));
           await new Promise((r) => setTimeout(r, 150));
           window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 1, screenX: 280, screenY: 260 }));
           await new Promise((r) => setTimeout(r, 150));
           window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, screenX: 280, screenY: 260 }));
-        })()`).then(() => {
-          setTimeout(() => {
-            if (!widgetWin || widgetWin.isDestroyed()) return;
-            const after = widgetWin.getBounds();
-            debugLog(`drag test after x=${after.x} y=${after.y}`);
-          }, 500);
-        }).catch((err) => debugLog(`drag test failed: ${err.message}`));
+        })()`
+          )
+          .then(() => {
+            setTimeout(() => {
+              if (!widgetWin || widgetWin.isDestroyed()) return;
+              const after = widgetWin.getBounds();
+              debugLog(`drag test after x=${after.x} y=${after.y}`);
+            }, 500);
+          })
+          .catch((err) => debugLog(`drag test failed: ${err.message}`));
       } catch (err) {
         debugLog(`drag test error: ${err.message}`);
       }
@@ -712,20 +750,25 @@ function createWidget() {
       try {
         const before = widgetWin.getBounds();
         debugLog(`resize test before w=${before.width} h=${before.height}`);
-        widgetWin.webContents.executeJavaScript(`(async () => {
+        widgetWin.webContents
+          .executeJavaScript(
+            `(async () => {
           const grip = document.getElementById('resizeGrip');
           grip.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 2, screenX: 300, screenY: 400 }));
           await new Promise((r) => setTimeout(r, 150));
           window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 2, screenX: 400, screenY: 480 }));
           await new Promise((r) => setTimeout(r, 150));
           window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 2, screenX: 400, screenY: 480 }));
-        })()`).then(() => {
-          setTimeout(() => {
-            if (!widgetWin || widgetWin.isDestroyed()) return;
-            const after = widgetWin.getBounds();
-            debugLog(`resize test after w=${after.width} h=${after.height}`);
-          }, 500);
-        }).catch((err) => debugLog(`resize test failed: ${err.message}`));
+        })()`
+          )
+          .then(() => {
+            setTimeout(() => {
+              if (!widgetWin || widgetWin.isDestroyed()) return;
+              const after = widgetWin.getBounds();
+              debugLog(`resize test after w=${after.width} h=${after.height}`);
+            }, 500);
+          })
+          .catch((err) => debugLog(`resize test failed: ${err.message}`));
       } catch (err) {
         debugLog(`resize test error: ${err.message}`);
       }
@@ -733,15 +776,20 @@ function createWidget() {
   }
   if (DEBUG && process.env.PP_PROBE) {
     const probeAt = Number(process.env.PP_PROBE);
-    setTimeout(() => {
-      if (!widgetWin || widgetWin.isDestroyed()) return;
-      try {
-        const b = widgetWin.getBounds();
-        debugLog(`probe window bounds x=${b.x} y=${b.y} w=${b.width} h=${b.height} visible=${widgetWin.isVisible()} alwaysOnTop=${widgetWin.isAlwaysOnTop()} focused=${widgetWin.isFocused()}`);
-      } catch (err) {
-        debugLog(`probe window error: ${err.message}`);
-      }
-      widgetWin.webContents.executeJavaScript(`(() => {
+    setTimeout(
+      () => {
+        if (!widgetWin || widgetWin.isDestroyed()) return;
+        try {
+          const b = widgetWin.getBounds();
+          debugLog(
+            `probe window bounds x=${b.x} y=${b.y} w=${b.width} h=${b.height} visible=${widgetWin.isVisible()} alwaysOnTop=${widgetWin.isAlwaysOnTop()} focused=${widgetWin.isFocused()}`
+          );
+        } catch (err) {
+          debugLog(`probe window error: ${err.message}`);
+        }
+        widgetWin.webContents
+          .executeJavaScript(
+            `(() => {
         const at = (x, y) => {
           const el = document.elementFromPoint(x, y);
           return el ? (el.id ? '#' + el.id : el.tagName.toLowerCase()) : 'none';
@@ -754,8 +802,13 @@ function createWidget() {
           probes: { head: at(160, 30), list: at(160, 200), plus: at(30, 420), corner: at(318, 438) },
           plusRect: plusRect ? { x: plusRect.x, y: plusRect.y, w: plusRect.width, h: plusRect.height } : null
         });
-      })()`).then((result) => debugLog(`probe result: ${result}`)).catch((err) => debugLog(`probe js error: ${err.message}`));
-    }, Number.isFinite(probeAt) && probeAt > 0 ? probeAt : 5000);
+      })()`
+          )
+          .then((result) => debugLog(`probe result: ${result}`))
+          .catch((err) => debugLog(`probe js error: ${err.message}`));
+      },
+      Number.isFinite(probeAt) && probeAt > 0 ? probeAt : 5000
+    );
   }
 
   if (DEBUG && process.env.PP_ADDTEST === '1') {
@@ -772,7 +825,9 @@ function createWidget() {
         captureWindow(widgetWin, 'shot-widget-add.png');
         if (plannerWin && !plannerWin.isDestroyed()) captureWindow(plannerWin, 'shot-planner-add.png');
         const created = store.listTasks().filter((task) => task.title === 'Тест без срока');
-        debugLog(`addtest created=${created.length} date=${created[0] && created[0].date} notify=${created[0] && created[0].notify} recurrence=${created[0] && created[0].recurrence}`);
+        debugLog(
+          `addtest created=${created.length} date=${created[0] && created[0].date} notify=${created[0] && created[0].notify} recurrence=${created[0] && created[0].recurrence}`
+        );
         setTimeout(() => {
           for (const task of created) store.removeTask(task.id);
           broadcastChange();
@@ -787,17 +842,25 @@ function createWidget() {
   if (DEBUG && process.env.PP_UITEST === '1') {
     setTimeout(() => {
       if (!widgetWin || widgetWin.isDestroyed()) return;
-      widgetWin.webContents.executeJavaScript(`(() => {
+      widgetWin.webContents
+        .executeJavaScript(
+          `(() => {
         document.getElementById('addForm').hidden = false;
         document.getElementById('whenRow').hidden = false;
-      })()`).catch(() => {});
+      })()`
+        )
+        .catch(() => {});
       setTimeout(() => captureWindow(widgetWin, 'shot-widget-ui.png'), 900);
       if (plannerWin && !plannerWin.isDestroyed()) {
-        plannerWin.webContents.executeJavaScript(`(() => {
+        plannerWin.webContents
+          .executeJavaScript(
+            `(() => {
           const btn = document.querySelector('#dayList .edit-btn, #noDueList .edit-btn');
           if (btn) btn.click();
           document.documentElement.dataset.theme = 'mono';
-        })()`).catch(() => {});
+        })()`
+          )
+          .catch(() => {});
         setTimeout(() => captureWindow(plannerWin, 'shot-planner-edit.png'), 900);
       }
     }, 3000);
@@ -945,7 +1008,9 @@ function createWidget() {
       try {
         await plannerWin.webContents.executeJavaScript(`document.getElementById('dateInput').click()`);
         setTimeout(async () => {
-          const info = await plannerWin.webContents.executeJavaScript(`(() => {
+          const info = await plannerWin.webContents
+            .executeJavaScript(
+              `(() => {
             const popup = document.querySelector('.picker-popup');
             if (!popup) return 'NO POPUP';
             const r = popup.getBoundingClientRect();
@@ -965,7 +1030,9 @@ function createWidget() {
               htmlTransform: getComputedStyle(document.documentElement).transform,
               bodyTransform: getComputedStyle(document.body).transform
             });
-          })()`).catch((err) => `diag failed: ${err.message}`);
+          })()`
+            )
+            .catch((err) => `diag failed: ${err.message}`);
           debugLog(`picker diag: ${info}`);
         }, 900);
         setTimeout(() => captureWindow(plannerWin, 'shot-picker-date.png'), 600);
@@ -986,14 +1053,19 @@ function createWidget() {
         }, 1800);
         setTimeout(() => {
           if (widgetWin && !widgetWin.isDestroyed()) {
-            widgetWin.webContents.executeJavaScript(`(() => {
+            widgetWin.webContents
+              .executeJavaScript(
+                `(() => {
               document.getElementById('addForm').hidden = false;
               document.getElementById('whenRow').hidden = false;
               document.getElementById('addDate').click();
-            })()`).catch(() => {});
+            })()`
+              )
+              .catch(() => {});
             setTimeout(() => captureWindow(widgetWin, 'shot-picker-widget.png'), 600);
           }
-          if (plannerWin && !plannerWin.isDestroyed()) plannerWin.webContents.executeJavaScript('ppPicker.close()').catch(() => {});
+          if (plannerWin && !plannerWin.isDestroyed())
+            plannerWin.webContents.executeJavaScript('ppPicker.close()').catch(() => {});
         }, 3400);
       } catch (err) {
         debugLog(`picker test error: ${err.message}`);
@@ -1137,7 +1209,9 @@ function createWidget() {
   if (DEBUG) {
     setTimeout(() => {
       try {
-        debugLog(`widget state url=${widgetWin.webContents.getURL()} loading=${widgetWin.webContents.isLoading()} crashed=${widgetWin.webContents.isCrashed()} visible=${widgetWin.isVisible()}`);
+        debugLog(
+          `widget state url=${widgetWin.webContents.getURL()} loading=${widgetWin.webContents.isLoading()} crashed=${widgetWin.webContents.isCrashed()} visible=${widgetWin.isVisible()}`
+        );
       } catch (err) {
         debugLog(`widget state error: ${err.message}`);
       }
@@ -1192,7 +1266,9 @@ function openPlanner() {
       backgroundThrottling: true
     }
   });
-  plannerWin.loadFile(path.join(__dirname, 'renderer', 'planner.html'), { query: { theme: currentTheme() } })
+  applyWindowOpacity();
+  plannerWin
+    .loadFile(path.join(__dirname, 'renderer', 'planner.html'), { query: { theme: currentTheme() } })
     .then(() => debugLog('planner loadFile resolved'))
     .catch((err) => debugLog(`planner loadFile rejected: ${err.message}`));
   plannerWin.webContents.on('did-start-loading', () => debugLog('planner did-start-loading'));
@@ -1266,9 +1342,7 @@ function openPlanner() {
           }
           debugLog(`soundtest volume=${JSON.stringify(volumeChecks)}`);
           const tags = [...new Set(store.listTasks().flatMap((task) => task.tags || []))];
-          const tagKey = tags.length
-            ? `tag:${String(tags[0]).trim().toLowerCase().replace(/\s+/g, ' ')}`
-            : 'important';
+          const tagKey = tags.length ? `tag:${String(tags[0]).trim().toLowerCase().replace(/\s+/g, ' ')}` : 'important';
           await run(`document.getElementById('tagSoundSave').scrollIntoView({ block: 'center' })`);
           await wait(300);
           await run(`(() => {
@@ -1358,32 +1432,46 @@ function openPlanner() {
     if (DEBUG && process.env.PP_SEARCHTEST === '1') {
       setTimeout(() => {
         if (!plannerWin || plannerWin.isDestroyed()) return;
-        plannerWin.webContents.executeJavaScript(`(() => {
+        plannerWin.webContents
+          .executeJavaScript(
+            `(() => {
           const input = document.getElementById('searchInput');
           input.value = 'дом';
           input.dispatchEvent(new Event('input', { bubbles: true }));
-        })()`).catch(() => {});
+        })()`
+          )
+          .catch(() => {});
       }, 900);
       setTimeout(() => captureWindow(plannerWin, 'shot-search.png'), 1800);
     }
     if (DEBUG && process.env.PP_UNDOTEST === '1') {
       setTimeout(() => {
         if (!plannerWin || plannerWin.isDestroyed()) return;
-        plannerWin.webContents.executeJavaScript(`(() => {
+        plannerWin.webContents
+          .executeJavaScript(
+            `(() => {
           const btn = document.querySelector('#dayList .del-btn, #noDueList .del-btn');
           if (btn) btn.click();
           return !!btn;
-        })()`).then((clicked) => debugLog(`undotest delete clicked=${clicked}`)).catch(() => {});
+        })()`
+          )
+          .then((clicked) => debugLog(`undotest delete clicked=${clicked}`))
+          .catch(() => {});
       }, 900);
       setTimeout(() => captureWindow(plannerWin, 'shot-undo.png'), 1500);
       setTimeout(() => {
         if (!plannerWin || plannerWin.isDestroyed()) return;
-        plannerWin.webContents.executeJavaScript(`(() => {
+        plannerWin.webContents
+          .executeJavaScript(
+            `(() => {
           const undo = document.getElementById('toastUndo');
           const visible = !document.getElementById('toast').hidden;
           if (undo && !undo.hidden) undo.click();
           return { toastVisible: visible };
-        })()`).then((result) => debugLog(`undotest ${JSON.stringify(result)}`)).catch(() => {});
+        })()`
+          )
+          .then((result) => debugLog(`undotest ${JSON.stringify(result)}`))
+          .catch(() => {});
       }, 2800);
       setTimeout(() => debugLog(`undotest tasks=${store.listTasks().length}`), 4000);
     }
@@ -1397,27 +1485,41 @@ function openPlanner() {
     if (DEBUG && process.env.PP_TAGTEST === '1') {
       setTimeout(() => {
         if (!plannerWin || plannerWin.isDestroyed()) return;
-        plannerWin.webContents.executeJavaScript(`(() => {
+        plannerWin.webContents
+          .executeJavaScript(
+            `(() => {
           document.getElementById('tagsInput').value = 'работа, дом';
           document.getElementById('tagsToggle').click();
-        })()`).catch(() => {});
+        })()`
+          )
+          .catch(() => {});
       }, 900);
       setTimeout(() => captureWindow(plannerWin, 'shot-tags.png'), 1700);
       setTimeout(() => {
         if (!plannerWin || plannerWin.isDestroyed()) return;
-        plannerWin.webContents.executeJavaScript(`(() => {
+        plannerWin.webContents
+          .executeJavaScript(
+            `(() => {
           const toggle = document.getElementById('tagsToggle');
           toggle.click();
           return toggle.getAttribute('aria-expanded');
-        })()`).then((value) => debugLog(`tagtest closed expanded=${value}`)).catch(() => {});
+        })()`
+          )
+          .then((value) => debugLog(`tagtest closed expanded=${value}`))
+          .catch(() => {});
       }, 2800);
       setTimeout(() => {
         if (!plannerWin || plannerWin.isDestroyed()) return;
-        plannerWin.webContents.executeJavaScript(`(() => {
+        plannerWin.webContents
+          .executeJavaScript(
+            `(() => {
           const btn = document.querySelector('.pp-tag-del');
           if (btn) btn.click();
           return { rows: document.querySelectorAll('.pp-tag-row').length };
-        })()`).then((value) => debugLog(`tagtest delete ${JSON.stringify(value)}`)).catch(() => {});
+        })()`
+          )
+          .then((value) => debugLog(`tagtest delete ${JSON.stringify(value)}`))
+          .catch(() => {});
       }, 2300);
       setTimeout(() => debugLog(`tagtest hidden=${JSON.stringify(store.getSettings().hiddenTags || [])}`), 2600);
     }
@@ -1429,32 +1531,44 @@ function openPlanner() {
       setTimeout(() => captureWindow(plannerWin, 'shot-repeat.png'), 1200);
       setTimeout(() => {
         if (!plannerWin || plannerWin.isDestroyed()) return;
-        plannerWin.webContents.executeJavaScript(`(() => {
+        plannerWin.webContents
+          .executeJavaScript(
+            `(() => {
           const choice = document.querySelector('.pp-choice[data-value="weekly"]');
           if (choice) choice.click();
           return {
             value: document.getElementById('repeatInput').value,
             label: document.getElementById('repeatBtn').textContent
           };
-        })()`).then((value) => debugLog(`repeattest ${JSON.stringify(value)}`)).catch(() => {});
+        })()`
+          )
+          .then((value) => debugLog(`repeattest ${JSON.stringify(value)}`))
+          .catch(() => {});
       }, 2300);
     }
     if (DEBUG && process.env.PP_PLATFORMTEST === '1') {
       setTimeout(() => {
         if (!plannerWin || plannerWin.isDestroyed()) return;
-        plannerWin.webContents.executeJavaScript(`(() => ({
+        plannerWin.webContents
+          .executeJavaScript(
+            `(() => ({
           platform: navigator.platform,
           pinHidden: document.getElementById('pinBtn').hidden,
           onTopHidden: document.getElementById('widgetOnTopLine').hidden,
           onTopChecked: document.getElementById('widgetOnTopToggle').checked
-        }))()`).then((value) => debugLog(`platformtest ${JSON.stringify(value)}`)).catch(() => {});
+        }))()`
+          )
+          .then((value) => debugLog(`platformtest ${JSON.stringify(value)}`))
+          .catch(() => {});
       }, 1200);
     }
     const langTarget = process.env.PP_LANG;
     if (DEBUG && (langTarget === 'ru' || langTarget === 'en')) {
       setTimeout(() => {
         if (plannerWin && !plannerWin.isDestroyed()) {
-          plannerWin.webContents.executeJavaScript(`document.querySelector('.lang-card[data-language="${langTarget}"]').click()`);
+          plannerWin.webContents.executeJavaScript(
+            `document.querySelector('.lang-card[data-language="${langTarget}"]').click()`
+          );
         }
       }, 400);
     }
@@ -1462,7 +1576,9 @@ function openPlanner() {
   if (DEBUG) {
     setTimeout(() => {
       try {
-        debugLog(`planner state url=${plannerWin.webContents.getURL()} loading=${plannerWin.webContents.isLoading()} crashed=${plannerWin.webContents.isCrashed()}`);
+        debugLog(
+          `planner state url=${plannerWin.webContents.getURL()} loading=${plannerWin.webContents.isLoading()} crashed=${plannerWin.webContents.isCrashed()}`
+        );
       } catch (err) {
         debugLog(`planner state error: ${err.message}`);
       }
@@ -1509,7 +1625,9 @@ function createQuickWindow() {
       backgroundThrottling: true
     }
   });
-  quickWin.loadFile(path.join(__dirname, 'renderer', 'quick.html'), { query: { theme: currentTheme() } })
+  applyWindowOpacity();
+  quickWin
+    .loadFile(path.join(__dirname, 'renderer', 'quick.html'), { query: { theme: currentTheme() } })
     .then(() => debugLog('quick loadFile resolved'))
     .catch((err) => debugLog(`quick loadFile rejected: ${err.message}`));
   quickWin.setAlwaysOnTop(true, 'pop-up-menu');
@@ -1818,7 +1936,12 @@ function routeBridgeRequest(method, rawPath, body) {
     }
   }
 
-  if (parts[0] === 'tasks' && parts.length === 3 && (parts[2] === 'archive' || parts[2] === 'unarchive') && method === 'POST') {
+  if (
+    parts[0] === 'tasks' &&
+    parts.length === 3 &&
+    (parts[2] === 'archive' || parts[2] === 'unarchive') &&
+    method === 'POST'
+  ) {
     const id = decodeURIComponent(parts[1]);
     if (!store.getTask(id)) return { status: 404, body: { error: 'not found' } };
     const task = parts[2] === 'archive' ? store.archiveTask(id) : store.unarchiveTask(id);
@@ -1830,8 +1953,10 @@ function routeBridgeRequest(method, rawPath, body) {
     const id = decodeURIComponent(parts[1]);
     const task = store.getTask(id);
     if (!task) return { status: 404, body: { error: 'not found' } };
-    const requested = body && body.minutes != null ? Number(body.minutes) : 10;
-    const minutes = Number.isFinite(requested) ? Math.min(1440, Math.max(1, Math.round(requested))) : 10;
+    const requested = body && body.minutes != null ? Number(body.minutes) : defaultSnoozeMinutes();
+    const minutes = Number.isFinite(requested)
+      ? Math.min(366 * 24 * 60, Math.max(1, Math.round(requested)))
+      : defaultSnoozeMinutes();
     store.snooze(id, minutes * 60 * 1000);
     broadcastChange();
     return { status: 200, body: { task } };
@@ -1883,7 +2008,7 @@ function handleBridgeConnection(socket, token) {
       buffer = buffer.slice(index + 1);
       if (line) {
         const startedAt = Date.now();
-        let message = null;
+        let message;
         try {
           message = JSON.parse(line);
         } catch (err) {
@@ -1923,6 +2048,17 @@ async function exportTasksTo(filePath) {
   return payload.tasks.length;
 }
 
+async function exportTasksToFormat(filePath, format) {
+  const tasks = store.listTasks({ includeArchived: true });
+  let content;
+  if (format === 'ics') content = buildICS(tasks);
+  else if (format === 'csv') content = buildCSV(tasks);
+  else if (format === 'md') content = buildMarkdown(tasks);
+  else throw new Error('Unsupported export format');
+  await fs.promises.writeFile(filePath, content, 'utf8');
+  return tasks.length;
+}
+
 async function snapshotStore(reason) {
   try {
     const dir = path.join(app.getPath('userData'), 'backups');
@@ -1945,6 +2081,17 @@ async function importTasksFrom(filePath, mode = 'replace') {
   store.saveNow();
   broadcastChange();
   return { count, mode, skipped: parsed.skipped, meta: parsed.meta };
+}
+
+async function importTasksFromIcs(filePath, mode = 'replace') {
+  const raw = await fs.promises.readFile(filePath, 'utf8');
+  const tasks = parseICS(raw);
+  if (!tasks.length) throw new Error('No valid events found in the ICS file');
+  await snapshotStore('import-ics');
+  const count = mode === 'merge' ? store.mergeTasks(tasks) : store.replaceTasks(tasks);
+  store.saveNow();
+  broadcastChange();
+  return { count, mode };
 }
 
 function showPlannerDialog(method, options) {
@@ -1983,7 +2130,9 @@ function applyHotkeys(plannerAccel, quickAccel) {
   }
   hotkeyRegistered = registerHotkey(plannerAccel, () => togglePlanner());
   quickHotkeyRegistered = registerHotkey(quickAccel, () => showQuickAdd());
-  debugLog(`hotkeys planner=${plannerAccel || 'none'} registered=${hotkeyRegistered} quick=${quickAccel || 'none'} registered=${quickHotkeyRegistered}`);
+  debugLog(
+    `hotkeys planner=${plannerAccel || 'none'} registered=${hotkeyRegistered} quick=${quickAccel || 'none'} registered=${quickHotkeyRegistered}`
+  );
   return { planner: hotkeyRegistered, quick: quickHotkeyRegistered };
 }
 
@@ -2136,11 +2285,7 @@ function applyWidgetOnTop(enabled) {
 
 function createApplicationMenu() {
   if (!platform.isMac) return;
-  const menu = Menu.buildFromTemplate([
-    { role: 'appMenu' },
-    { role: 'editMenu' },
-    { role: 'windowMenu' }
-  ]);
+  const menu = Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]);
   Menu.setApplicationMenu(menu);
 }
 
@@ -2286,13 +2431,17 @@ function refreshTrayMenu() {
         else showWidget();
       }
     },
-    ...(platform.isWindows ? [{
-      label: widgetPinned ? tr('pinned') : tr('pin'),
-      enabled: !widgetPinned,
-      click: () => {
-        pinWidget();
-      }
-    }] : []),
+    ...(platform.isWindows
+      ? [
+          {
+            label: widgetPinned ? tr('pinned') : tr('pin'),
+            enabled: !widgetPinned,
+            click: () => {
+              pinWidget();
+            }
+          }
+        ]
+      : []),
     { type: 'separator' },
     {
       label: tr('autostart'),
@@ -2303,10 +2452,14 @@ function refreshTrayMenu() {
         applyAutostart(item.checked);
       }
     },
-    ...(autoUpdater ? [{
-      label: tr('checkUpdates'),
-      click: () => runUpdateCheck(true)
-    }] : []),
+    ...(autoUpdater
+      ? [
+          {
+            label: tr('checkUpdates'),
+            click: () => runUpdateCheck(true)
+          }
+        ]
+      : []),
     { type: 'separator' },
     {
       label: tr('quit'),
@@ -2363,9 +2516,8 @@ function showMissedDigest() {
   for (const task of missed) store.markNotified(task.id);
   store.saveNow();
   const titles = missed.slice(0, 3).map((task) => task.title);
-  const body = missed.length > 3
-    ? `${titles.join(', ')} ${tr('missedMore', { count: missed.length - 3 })}`
-    : titles.join(', ');
+  const body =
+    missed.length > 3 ? `${titles.join(', ')} ${tr('missedMore', { count: missed.length - 3 })}` : titles.join(', ');
   try {
     new Notification({
       title: tr('missedTitle', { count: missed.length }),
@@ -2443,7 +2595,8 @@ function showReminder(task) {
     });
     if (DEBUG) {
       reminderWin.webContents.on('dom-ready', () => {
-        reminderWin.webContents.executeJavaScript("document.documentElement.dataset.theme || 'none'")
+        reminderWin.webContents
+          .executeJavaScript("document.documentElement.dataset.theme || 'none'")
           .then((theme) => debugLog(`reminder dom-ready theme=${theme}`))
           .catch(() => {});
       });
@@ -2470,12 +2623,31 @@ function showReminder(task) {
   reminderHideTimer = setTimeout(() => handleReminderAction('snooze'), 61000);
 }
 
-function handleReminderAction(action) {
+function defaultSnoozeMinutes() {
+  const presets = store.getSettings().snoozePresets;
+  if (Array.isArray(presets) && presets.length) {
+    const first = Number(presets[0]);
+    if (Number.isFinite(first)) return Math.min(366 * 24 * 60, Math.max(1, Math.round(first)));
+  }
+  return 10;
+}
+
+function handleReminderAction(action, options) {
   debugLog(`reminder action=${action} id=${reminderBusyId}`);
   const id = reminderBusyId;
   const task = id ? store.getTask(id) : null;
   if (task && action === 'done') store.setDone(task.id, true);
-  if (task && action === 'snooze') store.snooze(task.id, 10 * 60 * 1000);
+  if (task && action === 'snooze') {
+    let delay = defaultSnoozeMinutes() * 60 * 1000;
+    if (options && Number.isFinite(Number(options.minutes))) {
+      const minutes = Math.min(366 * 24 * 60, Math.max(1, Math.round(Number(options.minutes))));
+      delay = minutes * 60 * 1000;
+    } else if (options && Number.isFinite(Number(options.until))) {
+      const diff = Number(options.until) - Date.now();
+      if (diff > 30000) delay = Math.min(366 * 24 * 60 * 60 * 1000, diff);
+    }
+    store.snooze(task.id, delay);
+  }
   reminderBusyId = null;
   if (reminderHideTimer) {
     clearTimeout(reminderHideTimer);
@@ -2506,6 +2678,38 @@ function overdueSettingsPayload() {
     highlight: settings.overdueHighlight !== false,
     colors: { ...(settings.overdueColors || {}) }
   };
+}
+
+function appearancePayload() {
+  const settings = store.getSettings();
+  return {
+    fontFamily: settings.fontFamily || '',
+    widgetOpacity: settings.widgetOpacity ?? 100,
+    quickOpacity: settings.quickOpacity ?? 100
+  };
+}
+
+function applyWindowOpacity() {
+  if (!store) return;
+  const settings = store.getSettings();
+  const apply = (win, opacity) => {
+    if (!win || win.isDestroyed()) return;
+    const value = Math.min(1, Math.max(0.3, Number(opacity || 100) / 100));
+    try {
+      win.setOpacity(value);
+    } catch (err) {
+      debugLog(`setOpacity failed: ${err.message}`);
+    }
+  };
+  apply(plannerWin, 100);
+  apply(widgetWin, settings.widgetOpacity);
+  apply(quickWin, settings.quickOpacity);
+}
+
+function broadcastAppearance(payload = appearancePayload()) {
+  for (const win of [widgetWin, plannerWin, reminderWin, quickWin]) {
+    if (win && !win.isDestroyed()) win.webContents.send('appearance:changed', payload);
+  }
 }
 
 function broadcastTheme(theme) {
@@ -2600,9 +2804,10 @@ function soundPayload() {
     custom: custom.map(({ id, name, available }) => ({ id, name, available })),
     maxCustom: MAX_CUSTOM_SOUNDS,
     selectedCustom: selected ? selected.id : null,
-    tagSounds: settings.notificationTagSounds && typeof settings.notificationTagSounds === 'object'
-      ? { ...settings.notificationTagSounds }
-      : {},
+    tagSounds:
+      settings.notificationTagSounds && typeof settings.notificationTagSounds === 'object'
+        ? { ...settings.notificationTagSounds }
+        : {},
     missing
   };
 }
@@ -2632,7 +2837,11 @@ function readCustomSoundData(id) {
 }
 
 function uniqueSoundName(list, proposed) {
-  const base = String(proposed || '').trim().replace(/\s+/g, ' ').slice(0, 40) || 'Свой звук';
+  const base =
+    String(proposed || '')
+      .trim()
+      .replace(/\s+/g, ' ')
+      .slice(0, 40) || 'Свой звук';
   let name = base;
   let index = 2;
   while (list.some((item) => item.name === name)) {
@@ -2855,9 +3064,7 @@ function registerIpc() {
       properties: ['openFile'],
       filters: [{ name: tr('imagesFilter'), extensions: ['png', 'jpg', 'jpeg', 'webp'] }]
     };
-    const result = plannerWin
-      ? await dialog.showOpenDialog(plannerWin, options)
-      : await dialog.showOpenDialog(options);
+    const result = plannerWin ? await dialog.showOpenDialog(plannerWin, options) : await dialog.showOpenDialog(options);
     if (result.canceled || !result.filePaths.length) return null;
     try {
       const image = nativeImage.createFromPath(result.filePaths[0]);
@@ -2954,9 +3161,7 @@ function registerIpc() {
       properties: ['openFile'],
       filters: [{ name: tr('audioFilter'), extensions: ['mp3', 'wav', 'ogg', 'm4a'] }]
     };
-    const result = plannerWin
-      ? await dialog.showOpenDialog(plannerWin, options)
-      : await dialog.showOpenDialog(options);
+    const result = plannerWin ? await dialog.showOpenDialog(plannerWin, options) : await dialog.showOpenDialog(options);
     if (result.canceled || !result.filePaths.length) return null;
     const source = result.filePaths[0];
     const extension = path.extname(source).toLowerCase();
@@ -3050,6 +3255,22 @@ function registerIpc() {
     return value;
   });
 
+  ipcMain.handle('appearance:get', () => appearancePayload());
+
+  ipcMain.handle('appearance:set', (_event, payload) => {
+    const current = appearancePayload();
+    const next = payload && typeof payload === 'object' ? payload : {};
+    store.setSettings({
+      fontFamily: next.fontFamily !== undefined ? next.fontFamily : current.fontFamily,
+      widgetOpacity: next.widgetOpacity !== undefined ? next.widgetOpacity : current.widgetOpacity,
+      quickOpacity: next.quickOpacity !== undefined ? next.quickOpacity : current.quickOpacity
+    });
+    applyWindowOpacity();
+    const saved = appearancePayload();
+    broadcastAppearance(saved);
+    return saved;
+  });
+
   ipcMain.handle('hotkeys:get', () => {
     const settings = store.getSettings();
     const plannerValue = settings.hotkey ?? DEFAULT_HOTKEY;
@@ -3131,9 +3352,63 @@ function registerIpc() {
     }
   });
 
+  ipcMain.handle('data:export-format', async (_event, format) => {
+    const formats = {
+      ics: { name: 'iCalendar', ext: 'ics' },
+      csv: { name: 'CSV', ext: 'csv' },
+      md: { name: 'Markdown', ext: 'md' }
+    };
+    const key = String(format || '').toLowerCase();
+    const info = formats[key];
+    if (!info) return { error: 'Unsupported export format' };
+    const result = await showPlannerDialog('showSaveDialog', {
+      title: tr('exportTitle'),
+      defaultPath: path.join(app.getPath('documents'), `gonow-tasks-${localDateString()}.${info.ext}`),
+      filters: [{ name: info.name, extensions: [info.ext] }]
+    });
+    if (result.canceled || !result.filePath) return { canceled: true };
+    try {
+      const count = await exportTasksToFormat(result.filePath, key);
+      return { count, filePath: result.filePath };
+    } catch (err) {
+      return { error: err.message };
+    }
+  });
+
+  ipcMain.handle('data:import-ics', async () => {
+    const confirm = await showPlannerDialog('showMessageBox', {
+      type: 'question',
+      buttons: [tr('importReplace'), tr('importMerge'), tr('cancel')],
+      defaultId: 0,
+      cancelId: 2,
+      message: tr('importModeMessage')
+    });
+    if (confirm.response === 2) return { canceled: true };
+    const mode = confirm.response === 1 ? 'merge' : 'replace';
+    const result = await showPlannerDialog('showOpenDialog', {
+      title: tr('importTitle'),
+      properties: ['openFile'],
+      filters: [{ name: 'iCalendar', extensions: ['ics'] }]
+    });
+    if (result.canceled || !result.filePaths.length) return { canceled: true };
+    try {
+      const imported = await importTasksFromIcs(result.filePaths[0], mode);
+      return { count: imported.count, mode: imported.mode };
+    } catch (err) {
+      return { error: err.message };
+    }
+  });
+
   ipcMain.handle('data:open-folder', () => shell.openPath(app.getPath('userData')));
 
   ipcMain.handle('cleanup:get', () => store.getSettings().autoCleanupDone || 'never');
+
+  ipcMain.handle('snooze:get', () => [...(store.getSettings().snoozePresets || [])]);
+
+  ipcMain.handle('snooze:set', (_event, presets) => {
+    store.setSettings({ snoozePresets: presets });
+    return [...(store.getSettings().snoozePresets || [])];
+  });
 
   ipcMain.handle('overdue:get', () => overdueSettingsPayload());
 
@@ -3247,8 +3522,8 @@ function registerIpc() {
 
   ipcMain.handle('reminder:current', () => (reminderBusyId ? store.getTask(reminderBusyId) : null));
 
-  ipcMain.handle('reminder:action', (_event, action) => {
-    handleReminderAction(action);
+  ipcMain.handle('reminder:action', (_event, action, options) => {
+    handleReminderAction(action, options);
   });
 
   ipcMain.handle('link:open', (_event, url) => {

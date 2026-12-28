@@ -21,4 +21,5 @@ shot-*.png
 
 test-results/
 playwright-report/
+target/
 

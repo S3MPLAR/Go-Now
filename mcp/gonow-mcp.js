@@ -22446,6 +22446,12 @@ function withStoreLock(fn) {
 
 // mcp/src/store.ts
 var RECURRENCES = /* @__PURE__ */ new Set(["none", "daily", "weekly", "monthly", "weekdays", "everyN"]);
+var MAX_SNOOZE_MINUTES = 366 * 24 * 60;
+function defaultSnoozeMinutes(settings) {
+  const presets = settings && Array.isArray(settings.snoozePresets) ? settings.snoozePresets : [];
+  const first = Number(presets[0]);
+  return Number.isFinite(first) ? Math.min(MAX_SNOOZE_MINUTES, Math.max(1, Math.round(first))) : 10;
+}
 function pad(value) {
   return String(value).padStart(2, "0");
 }
@@ -22623,7 +22629,8 @@ function applyUpdate(task, input) {
   task.notify = notify;
   if (input.important !== void 0) task.important = !!input.important;
   if (input.tags !== void 0) task.tags = sanitizeTags(input.tags);
-  if (input.note !== void 0) task.note = String(input.note || "").trim().slice(0, 1e3);
+  if (input.note !== void 0)
+    task.note = String(input.note || "").trim().slice(0, 1e3);
   if (scheduleChanged) {
     task.notifiedFor = null;
     task.snoozeUntil = null;
@@ -22675,9 +22682,14 @@ async function deleteTask(args = {}) {
 async function snoozeTask(args = {}) {
   const id = String(args.id || "");
   if (!id) throw new Error("id required");
+  const provided = args.minutes !== void 0 && args.minutes !== null;
   const number4 = Number(args.minutes);
-  const minutes = Number.isFinite(number4) ? Math.min(1440, Math.max(1, Math.round(number4))) : 10;
-  const reply = await bridgeRequest("POST", `/tasks/${encodeURIComponent(id)}/snooze`, { minutes });
+  const minutes = provided && Number.isFinite(number4) ? Math.min(MAX_SNOOZE_MINUTES, Math.max(1, Math.round(number4))) : null;
+  const reply = await bridgeRequest(
+    "POST",
+    `/tasks/${encodeURIComponent(id)}/snooze`,
+    minutes === null ? {} : { minutes }
+  );
   if (!reply.offline) {
     if (reply.status === 200) return { source: "app", task: reply.body.task };
     throw new Error(bridgeMessage(reply, "task not found"));
@@ -22686,7 +22698,8 @@ async function snoozeTask(args = {}) {
     const data = readStore();
     const task = data.tasks.find((item) => item.id === id);
     if (!task) throw new Error("task not found");
-    task.snoozeUntil = Date.now() + minutes * 60 * 1e3;
+    const resolved = minutes === null ? defaultSnoozeMinutes(data.settings) : minutes;
+    task.snoozeUntil = Date.now() + resolved * 60 * 1e3;
     task.notifiedFor = null;
     writeStore(data);
     return { source: "file", task };
@@ -22782,8 +22795,8 @@ var SERVER_INFO = { name: "gonow", version: "2.0.0" };
 var recurrence = _enum(["none", "daily", "weekly", "monthly", "weekdays", "everyN"]);
 var taskFields = {
   title: string2().describe("Task title"),
-  date: string2().optional().describe("Date YYYY-MM-DD; defaults to today"),
-  time: string2().optional().describe("Time HH:MM"),
+  date: string2().nullable().optional().describe("Date YYYY-MM-DD; defaults to today, null = task without a deadline"),
+  time: string2().nullable().optional().describe("Time HH:MM; null = no time"),
   note: string2().optional().describe("Optional note"),
   recurrence: recurrence.optional(),
   recurrenceInterval: number2().optional().describe("Interval in days for recurrence=everyN (2-365)"),
@@ -22799,8 +22812,8 @@ var addTasksSchema = object({
 var updateTaskSchema = object({
   id: string2().describe("Task id"),
   title: string2().optional(),
-  date: string2().optional().describe("Date YYYY-MM-DD or null for none"),
-  time: string2().optional().describe("Time HH:MM or null"),
+  date: string2().nullable().optional().describe("Date YYYY-MM-DD or null for none"),
+  time: string2().nullable().optional().describe("Time HH:MM or null"),
   note: string2().optional(),
   recurrence: recurrence.optional(),
   recurrenceInterval: number2().optional().describe("Interval in days for recurrence=everyN (2-365)"),
@@ -22827,7 +22840,7 @@ var completeTaskSchema = object({
 });
 var snoozeTaskSchema = object({
   id: string2().describe("Task id"),
-  minutes: number2().optional().describe("Snooze for this many minutes (1-1440, default 10)")
+  minutes: number2().optional().describe("Snooze for this many minutes (1-527040, default: first snooze preset in Go, Now! settings)")
 });
 var archiveTaskSchema = object({
   id: string2().describe("Task id")
@@ -22890,7 +22903,7 @@ function registerTools(server) {
   server.registerTool(
     "snooze_task",
     {
-      description: "Snooze a task reminder for a number of minutes (default 10, max 1440).",
+      description: "Snooze a task reminder for a number of minutes (1-527040). If minutes is omitted, uses the first snooze preset from Go, Now! settings.",
       inputSchema: snoozeTaskSchema
     },
     async (args) => textResult(await snoozeTask(args))

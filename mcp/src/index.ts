@@ -20,8 +20,8 @@ const recurrence = z.enum(['none', 'daily', 'weekly', 'monthly', 'weekdays', 'ev
 
 const taskFields = {
   title: z.string().describe('Task title'),
-  date: z.string().optional().describe('Date YYYY-MM-DD; defaults to today'),
-  time: z.string().optional().describe('Time HH:MM'),
+  date: z.string().nullable().optional().describe('Date YYYY-MM-DD; defaults to today, null = task without a deadline'),
+  time: z.string().nullable().optional().describe('Time HH:MM; null = no time'),
   note: z.string().optional().describe('Optional note'),
   recurrence: recurrence.optional(),
   recurrenceInterval: z.number().optional().describe('Interval in days for recurrence=everyN (2-365)'),
@@ -40,8 +40,8 @@ const addTasksSchema = z.object({
 const updateTaskSchema = z.object({
   id: z.string().describe('Task id'),
   title: z.string().optional(),
-  date: z.string().optional().describe('Date YYYY-MM-DD or null for none'),
-  time: z.string().optional().describe('Time HH:MM or null'),
+  date: z.string().nullable().optional().describe('Date YYYY-MM-DD or null for none'),
+  time: z.string().nullable().optional().describe('Time HH:MM or null'),
   note: z.string().optional(),
   recurrence: recurrence.optional(),
   recurrenceInterval: z.number().optional().describe('Interval in days for recurrence=everyN (2-365)'),
@@ -72,7 +72,10 @@ const completeTaskSchema = z.object({
 
 const snoozeTaskSchema = z.object({
   id: z.string().describe('Task id'),
-  minutes: z.number().optional().describe('Snooze for this many minutes (1-1440, default 10)')
+  minutes: z
+    .number()
+    .optional()
+    .describe('Snooze for this many minutes (1-527040, default: first snooze preset in Go, Now! settings)')
 });
 
 const archiveTaskSchema = z.object({
@@ -147,7 +150,8 @@ function registerTools(server: McpServer): void {
   server.registerTool(
     'snooze_task',
     {
-      description: 'Snooze a task reminder for a number of minutes (default 10, max 1440).',
+      description:
+        'Snooze a task reminder for a number of minutes (1-527040). If minutes is omitted, uses the first snooze preset from Go, Now! settings.',
       inputSchema: snoozeTaskSchema
     },
     async (args) => textResult(await snoozeTask(args))
@@ -156,7 +160,8 @@ function registerTools(server: McpServer): void {
   server.registerTool(
     'get_stats',
     {
-      description: 'Get task counts: active, done, archived, today, overdue, undated, done today and done in the last 7 days.'
+      description:
+        'Get task counts: active, done, archived, today, overdue, undated, done today and done in the last 7 days.'
     },
     async () => textResult(await getStats())
   );

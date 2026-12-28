@@ -50,9 +50,10 @@
       if (parsed.time) chips.push({ text: parsed.time, cls: 'time' });
     }
     if (parsed.recurrence && parsed.recurrence !== 'none') {
-      const label = parsed.recurrence === 'everyN'
-        ? t('rec.everyN', { count: parsed.recurrenceInterval })
-        : t(`rec.${parsed.recurrence}`);
+      const label =
+        parsed.recurrence === 'everyN'
+          ? t('rec.everyN', { count: parsed.recurrenceInterval })
+          : t(`rec.${parsed.recurrence}`);
       chips.push({ text: label, cls: 'repeat' });
     }
     if (noNotify) chips.push({ text: t('quick.noNotify'), cls: 'no-notify' });

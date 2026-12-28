@@ -1,7 +1,10 @@
 const assert = require('node:assert');
 const { buildExport, parseImport, EXPORT_VERSION, SCHEMA_VERSION } = require('../src/data-transfer');
 
-const tasks = [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }];
+const tasks = [
+  { id: 'a', title: 'A' },
+  { id: 'b', title: 'B' }
+];
 const exported = buildExport(tasks, { schemaVersion: 3 });
 assert.equal(exported.app, 'Go, Now!');
 assert.equal(exported.version, EXPORT_VERSION);

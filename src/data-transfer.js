@@ -17,7 +17,7 @@ function parseImport(text) {
   try {
     parsed = JSON.parse(String(text || ''));
   } catch (err) {
-    throw new Error('invalid json');
+    throw new Error('invalid json', { cause: err });
   }
   const tasks = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.tasks) ? parsed.tasks : null;
   if (!tasks) throw new Error('invalid file');

@@ -37,6 +37,13 @@ contextBridge.exposeInMainWorld('api', {
   setAutostart: (enabled) => ipcRenderer.invoke('autostart:set', enabled),
   getTheme: () => ipcRenderer.invoke('theme:get'),
   setTheme: (theme) => ipcRenderer.invoke('theme:set', theme),
+  getAppearance: () => ipcRenderer.invoke('appearance:get'),
+  setAppearance: (payload) => ipcRenderer.invoke('appearance:set', payload),
+  onAppearanceChanged: (callback) => {
+    const handler = (_event, payload) => callback(payload);
+    ipcRenderer.on('appearance:changed', handler);
+    return () => ipcRenderer.removeListener('appearance:changed', handler);
+  },
   onThemeChanged: (callback) => {
     ipcRenderer.on('theme:changed', (_event, theme) => callback(theme));
   },
@@ -69,11 +76,15 @@ contextBridge.exposeInMainWorld('api', {
   setOpenPlanner: (enabled) => ipcRenderer.invoke('startup:set', enabled),
   exportData: () => ipcRenderer.invoke('data:export'),
   importData: () => ipcRenderer.invoke('data:import'),
+  exportFormat: (format) => ipcRenderer.invoke('data:export-format', format),
+  importIcs: () => ipcRenderer.invoke('data:import-ics'),
   openDataFolder: () => ipcRenderer.invoke('data:open-folder'),
   getCleanup: () => ipcRenderer.invoke('cleanup:get'),
   setCleanup: (value) => ipcRenderer.invoke('cleanup:set', value),
   getOverdue: () => ipcRenderer.invoke('overdue:get'),
   setOverdue: (payload) => ipcRenderer.invoke('overdue:set', payload),
+  getSnoozePresets: () => ipcRenderer.invoke('snooze:get'),
+  setSnoozePresets: (presets) => ipcRenderer.invoke('snooze:set', presets),
   getHiddenTags: () => ipcRenderer.invoke('tags:hidden'),
   hideTag: (tag) => ipcRenderer.invoke('tags:hide', tag),
   dragStart: () => ipcRenderer.invoke('widget:drag-start'),
@@ -83,7 +94,7 @@ contextBridge.exposeInMainWorld('api', {
   resizeMove: (dx, dy) => ipcRenderer.invoke('widget:resize-move', { dx, dy }),
   resizeEnd: () => ipcRenderer.invoke('widget:resize-end'),
   reminderCurrent: () => ipcRenderer.invoke('reminder:current'),
-  reminderAction: (action) => ipcRenderer.invoke('reminder:action', action),
+  reminderAction: (action, options) => ipcRenderer.invoke('reminder:action', action, options),
   openLink: (url) => ipcRenderer.invoke('link:open', url),
   onTasksChanged: (callback) => {
     const handler = () => callback();

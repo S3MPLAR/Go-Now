@@ -1,399 +1,762 @@
 <!doctype html>
 <html lang="ru">
-<head>
-  <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:">
-  <title>Go, Now!</title>
-  <script src="shared/theme-init.js"></script>
-  <link rel="stylesheet" href="shared/theme.css">
-  <link rel="stylesheet" href="planner.css">
-  <link rel="stylesheet" href="shared/picker.css">
-</head>
-<body>
-  <header class="titlebar">
-    <div class="brand">
-      <img class="brand-logo" id="brandLogo" src="assets/logo.png" alt="Go, Now!">
-    </div>
-    <div class="win-controls">
-      <button id="btnMin" class="win-btn" data-i18n-title="window.minimize" aria-label="Minimize"></button>
-      <button id="btnMax" class="win-btn max" data-i18n-title="window.maximize" aria-label="Maximize"></button>
-      <button id="btnClose" class="win-btn close" data-i18n-title="window.hideToTray" aria-label="Hide to tray"></button>
-    </div>
-  </header>
-
-  <div class="app">
-    <main class="main-panel">
-      <div class="toolbar">
-        <button id="btnPrev" class="pixel-btn ghost small" data-i18n-title="nav.prev">&laquo;</button>
-        <button id="btnToday" class="pixel-btn small" data-i18n="nav.today">СЕГОДНЯ</button>
-        <button id="btnNext" class="pixel-btn ghost small" data-i18n-title="nav.next">&raquo;</button>
-        <h2 id="rangeLabel" class="range-label"></h2>
-        <div class="views">
-          <button id="tabDay" class="view-tab active" data-i18n="views.day">ДЕНЬ</button>
-          <button id="tabWeek" class="view-tab" data-i18n="views.week">НЕДЕЛЯ</button>
-        </div>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:"
+    />
+    <title>Go, Now!</title>
+    <script src="shared/theme-init.js"></script>
+    <link rel="stylesheet" href="shared/theme.css" />
+    <link rel="stylesheet" href="planner.css" />
+    <link rel="stylesheet" href="shared/picker.css" />
+  </head>
+  <body>
+    <header class="titlebar">
+      <div class="brand">
+        <img class="brand-logo" id="brandLogo" src="assets/logo.png" alt="Go, Now!" />
       </div>
-
-      <div class="search-bar">
-        <input id="searchInput" type="search" data-i18n-placeholder="search.placeholder" placeholder="Поиск: текст или #тег" autocomplete="off" aria-keyshortcuts="Control+K Meta+K" data-i18n-title="palette.shortcut" title="Ctrl+K — команды">
-        <button type="button" class="pixel-btn ghost small" id="searchClear" data-i18n="search.clear" hidden>СБРОС</button>
+      <div class="win-controls">
+        <button
+          id="btnMin"
+          class="win-btn"
+          data-i18n-title="window.minimize"
+          data-i18n-aria-label="window.minimize"
+          aria-label="Свернуть"
+        ></button>
+        <button
+          id="btnMax"
+          class="win-btn max"
+          data-i18n-title="window.maximize"
+          data-i18n-aria-label="window.maximize"
+          aria-label="Развернуть"
+        ></button>
+        <button
+          id="btnClose"
+          class="win-btn close"
+          data-i18n-title="window.hideToTray"
+          data-i18n-aria-label="window.hideToTray"
+          aria-label="Скрыть в трей"
+        ></button>
       </div>
-      <div class="filter-chips" id="filterChips">
-        <button type="button" class="filter-chip active" data-filter="all" data-i18n="filter.all">ВСЕ</button>
-        <button type="button" class="filter-chip" data-filter="active" data-i18n="filter.active">АКТИВНЫЕ</button>
-        <button type="button" class="filter-chip" data-filter="done" data-i18n="filter.done">ВЫПОЛНЕННЫЕ</button>
-        <button type="button" class="filter-chip" data-filter="archived" data-i18n="filter.archived">АРХИВ</button>
-        <button type="button" class="tag-chip filter-tag" id="activeTagChip" hidden></button>
-      </div>
+    </header>
 
-      <section id="dayView" class="content card">
-        <div class="day-head">
-          <h3 id="dayTitle"></h3>
-          <span id="dayStats" class="stats"></span>
-        </div>
-        <ul id="dayList" class="day-list"></ul>
-        <div id="overdueWrap" class="no-due" hidden>
-          <h4 class="no-due-title" data-i18n="day.incomplete">НЕЗАВЕРШЁННЫЕ</h4>
-          <ul id="overdueList" class="day-list"></ul>
-        </div>
-        <div id="noDueWrap" class="no-due" hidden>
-          <h4 class="no-due-title" data-i18n="day.noDue">БЕЗ СРОКА</h4>
-          <ul id="noDueList" class="day-list"></ul>
-        </div>
-        <div id="dayEmpty" class="day-empty" hidden>
-          <div class="empty-check" aria-hidden="true"></div>
-          <p data-i18n="day.empty">На этот день пока пусто.</p>
-        </div>
-      </section>
-
-      <section id="weekView" class="content" hidden>
-        <div class="week-grid" id="weekGrid"></div>
-      </section>
-
-      <section id="searchView" class="content card" hidden>
-        <div class="day-head">
-          <h3 data-i18n="search.title">ПОИСК</h3>
-          <span id="searchStats" class="stats"></span>
-          <button type="button" class="pixel-btn ghost small" id="clearDoneBtn" hidden data-i18n="search.clearDone">АРХИВИРОВАТЬ ВЫПОЛНЕННЫЕ</button>
-          <button type="button" class="pixel-btn ghost small" id="purgeArchiveBtn" hidden data-i18n="archive.purge">ОЧИСТИТЬ АРХИВ</button>
-        </div>
-        <div id="searchResults" class="search-results"></div>
-        <div id="searchEmpty" class="day-empty" hidden>
-          <div class="empty-check" aria-hidden="true"></div>
-          <p data-i18n="search.empty">Ничего не найдено.</p>
-        </div>
-      </section>
-    </main>
-
-    <aside class="side-panel">
-      <section class="card add-card">
-        <h3 class="card-title" id="addCardTitle" data-i18n="add.title">НОВОЕ ДЕЛО</h3>
-        <form id="addForm" class="add-form">
-          <div class="field">
-            <label for="titleInput" data-i18n="field.task">Задача</label>
-            <input id="titleInput" type="text" maxlength="140" data-i18n-placeholder="placeholder.task" placeholder="Что нужно сделать?" required autocomplete="off">
+    <div class="app">
+      <main class="main-panel">
+        <div class="toolbar">
+          <button id="btnPrev" class="pixel-btn ghost small" data-i18n-title="nav.prev">&laquo;</button>
+          <button id="btnToday" class="pixel-btn small" data-i18n="nav.today">СЕГОДНЯ</button>
+          <button id="btnNext" class="pixel-btn ghost small" data-i18n-title="nav.next">&raquo;</button>
+          <h2 id="rangeLabel" class="range-label"></h2>
+          <div class="views">
+            <button id="tabDay" class="view-tab active" data-i18n="views.day">ДЕНЬ</button>
+            <button id="tabWeek" class="view-tab" data-i18n="views.week">НЕДЕЛЯ</button>
           </div>
-          <div class="row2">
+        </div>
+
+        <div class="search-bar">
+          <div class="search-input-wrap" id="searchInputWrap">
+            <input
+              id="searchInput"
+              type="search"
+              data-i18n-placeholder="search.placeholder"
+              placeholder="Поиск: текст или #тег"
+              autocomplete="off"
+              aria-keyshortcuts="Control+K Meta+K"
+              data-i18n-title="palette.shortcut"
+              title="Ctrl+K — команды"
+            />
+            <div
+              class="search-tags-menu"
+              id="searchTagsMenu"
+              role="listbox"
+              data-i18n-aria-label="search.title"
+              aria-label="Поиск"
+              hidden
+            ></div>
+          </div>
+          <button type="button" class="pixel-btn ghost small" id="searchClear" data-i18n="search.clear" hidden>
+            СБРОС
+          </button>
+          <button type="button" class="pixel-btn ghost small" id="bulkToggle" data-i18n="bulk.toggle">МАССОВО</button>
+        </div>
+        <div class="filter-chips" id="filterChips">
+          <button type="button" class="filter-chip active" data-filter="all" data-i18n="filter.all">ВСЕ</button>
+          <button type="button" class="filter-chip" data-filter="active" data-i18n="filter.active">АКТИВНЫЕ</button>
+          <button type="button" class="filter-chip" data-filter="done" data-i18n="filter.done">ВЫПОЛНЕННЫЕ</button>
+          <button type="button" class="filter-chip" data-filter="archived" data-i18n="filter.archived">АРХИВ</button>
+          <button type="button" class="tag-chip filter-tag" id="activeTagChip" hidden></button>
+        </div>
+        <div class="bulk-bar" id="bulkBar" hidden>
+          <span id="bulkCount" class="stats"></span>
+          <label
+            class="bulk-option"
+            data-i18n-title="bulk.dragHint"
+            title="Зажмите левую кнопку мыши и проведите по списку задач."
+          >
+            <input type="checkbox" id="bulkDragToggle" class="pixel-check small" checked />
+            <span data-i18n="bulk.dragSelect">ЛКМ-выбор</span>
+          </label>
+          <button type="button" class="pixel-btn small" id="bulkDone" data-i18n="bulk.done">ВЫПОЛНИТЬ</button>
+          <button type="button" class="pixel-btn ghost small" id="bulkUndo" data-i18n="bulk.undo">ВЕРНУТЬ</button>
+          <button type="button" class="pixel-btn ghost small" id="bulkToday" data-i18n="bulk.today">НА СЕГОДНЯ</button>
+          <button type="button" class="pixel-btn ghost small" id="bulkDelete" data-i18n="bulk.delete">УДАЛИТЬ</button>
+          <button type="button" class="pixel-btn ghost small" id="bulkExit" data-i18n="bulk.exit">ВЫЙТИ</button>
+        </div>
+
+        <section id="dayView" class="content card">
+          <div class="day-head">
+            <h3 id="dayTitle"></h3>
+            <span id="dayStats" class="stats"></span>
+          </div>
+          <ul id="dayList" class="day-list"></ul>
+          <div id="overdueWrap" class="no-due" hidden>
+            <h4 class="no-due-title" data-i18n="day.incomplete">НЕЗАВЕРШЁННЫЕ</h4>
+            <ul id="overdueList" class="day-list"></ul>
+          </div>
+          <div id="noDueWrap" class="no-due" hidden>
+            <h4 class="no-due-title" data-i18n="day.noDue">БЕЗ СРОКА</h4>
+            <ul id="noDueList" class="day-list"></ul>
+          </div>
+          <div id="dayEmpty" class="day-empty" hidden>
+            <div class="empty-check" aria-hidden="true"></div>
+            <p data-i18n="day.empty">На этот день пока пусто.</p>
+          </div>
+        </section>
+
+        <section id="weekView" class="content" hidden>
+          <div class="week-grid" id="weekGrid"></div>
+        </section>
+
+        <section id="searchView" class="content card" hidden>
+          <div class="day-head">
+            <h3 data-i18n="search.title">ПОИСК</h3>
+            <span id="searchStats" class="stats"></span>
+            <button type="button" class="pixel-btn ghost small" id="clearDoneBtn" hidden data-i18n="search.clearDone">
+              АРХИВИРОВАТЬ ВЫПОЛНЕННЫЕ
+            </button>
+            <button type="button" class="pixel-btn ghost small" id="purgeArchiveBtn" hidden data-i18n="archive.purge">
+              ОЧИСТИТЬ АРХИВ
+            </button>
+          </div>
+          <div id="searchResults" class="search-results"></div>
+          <div id="searchEmpty" class="day-empty" hidden>
+            <div class="empty-check" aria-hidden="true"></div>
+            <p data-i18n="search.empty">Ничего не найдено.</p>
+          </div>
+        </section>
+      </main>
+
+      <aside class="side-panel">
+        <section class="card add-card">
+          <h3 class="card-title" id="addCardTitle" data-i18n="add.title">НОВОЕ ДЕЛО</h3>
+          <form id="addForm" class="add-form">
             <div class="field">
-              <label for="dateInput" data-i18n="field.date">Дата</label>
-              <input id="dateInput" type="date" required>
+              <label for="titleInput" data-i18n="field.task">Задача</label>
+              <input
+                id="titleInput"
+                type="text"
+                maxlength="140"
+                data-i18n-placeholder="placeholder.task"
+                placeholder="Что нужно сделать?"
+                required
+                autocomplete="off"
+              />
             </div>
-            <div class="field">
-              <label for="timeInput" data-i18n="field.time">Время</label>
-              <input id="timeInput" type="time">
-            </div>
-          </div>
-          <div class="field">
-            <label data-i18n="field.repeat">Повтор</label>
-            <div class="repeat-field">
-              <button type="button" class="repeat-btn" id="repeatBtn" aria-haspopup="listbox" aria-expanded="false"></button>
-              <input type="hidden" id="repeatInput" value="none">
-              <input type="number" id="repeatInterval" class="repeat-interval" min="2" max="365" step="1" value="2" hidden data-i18n-aria-label="repeat.interval" data-i18n-title="repeat.interval">
-            </div>
-          </div>
-          <div class="field">
-            <label for="tagsInput" data-i18n="field.tags">Теги</label>
-            <div class="tags-row">
-              <input id="tagsInput" type="text" maxlength="140" data-i18n-placeholder="placeholder.tags" placeholder="работа, дом" autocomplete="off">
-              <button type="button" class="pixel-btn ghost small tag-toggle" id="tagsToggle" aria-expanded="false" data-i18n-title="tags.toggle" data-i18n-aria-label="tags.toggle"></button>
-            </div>
-            <p class="hint" data-i18n="tags.hint">До 5 тегов через запятую.</p>
-          </div>
-          <div class="flag-row" role="group" aria-label="Флаги задачи">
-            <button type="button" class="flag-toggle zzz" id="noNotifyToggle" aria-pressed="false" data-i18n-title="flag.noNotify" data-i18n-aria-label="flag.noNotify">
-              <svg viewBox="0 0 20 16" aria-hidden="true">
-                <path d="M2 2h5l-5 7h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M9 5h4l-4 5h4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M15 7h3l-3 4h3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </button>
-            <button type="button" class="flag-toggle important" id="importantToggle" aria-pressed="false" data-i18n-title="flag.important" data-i18n-aria-label="flag.important">
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <rect x="6.8" y="1.5" width="2.4" height="8.5" rx="1.2" fill="currentColor"/>
-                <circle cx="8" cy="13" r="1.6" fill="currentColor"/>
-              </svg>
-            </button>
-            <button type="button" class="flag-toggle no-due" id="noDueToggle" aria-pressed="false" data-i18n-title="flag.noDue" data-i18n-aria-label="flag.noDue">
-              <svg viewBox="0 0 20 16" aria-hidden="true">
-                <circle cx="8.2" cy="7.4" r="4.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
-                <path d="M9.7 7a1.7 1.7 0 1 0-1.2 1.9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                <path d="M2.2 13.4h12c2.3 0 3.4-1.3 3.4-3.3V9.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M16.9 9.2l-1-3.2M17.9 9.2l.8-3.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-              </svg>
-            </button>
-          </div>
-          <p class="hint" id="noNotifyHint" data-i18n="flag.noNotifyHint" hidden>Задача без уведомления — напоминание не прозвучит.</p>
-          <p class="hint" id="noDueHint" data-i18n="flag.noDueHint" hidden>Задача без даты и времени.</p>
-          <div class="field">
-            <label for="noteInput" data-i18n="field.note">Заметка</label>
-            <div class="note-row">
-              <textarea id="noteInput" rows="1" maxlength="1000" data-i18n-placeholder="placeholder.note" placeholder="Комментарий"></textarea>
-            </div>
-          </div>
-          <div class="add-actions">
-            <button class="pixel-btn add-submit" type="submit" id="addSubmit" data-i18n="button.add">+ ДОБАВИТЬ</button>
-            <button class="pixel-btn ghost small" type="button" id="cancelEdit" data-i18n="button.cancel" hidden>ОТМЕНА</button>
-          </div>
-        </form>
-      </section>
-
-      <section class="card stats-card">
-        <button type="button" class="settings-toggle" id="statsToggle" aria-expanded="false">
-          <span class="settings-plus" aria-hidden="true"></span>
-          <span data-i18n="stats.title">СТАТИСТИКА</span>
-        </button>
-        <div class="settings-body" id="statsBody" hidden>
-          <div class="stats-grid">
-            <div class="stat-block">
-              <span class="stat-value" id="statToday">0</span>
-              <span class="stat-label" data-i18n="stats.today">СЕГОДНЯ</span>
-            </div>
-            <div class="stat-block">
-              <span class="stat-value" id="statWeek">0</span>
-              <span class="stat-label" data-i18n="stats.week">ЗА 7 ДНЕЙ</span>
-            </div>
-          </div>
-          <div class="stats-chart" id="statsChart"></div>
-          <p class="hint" id="statsHint"></p>
-        </div>
-      </section>
-
-      <section class="card settings-card">
-        <button type="button" class="settings-toggle" id="settingsToggle" aria-expanded="false">
-          <span class="settings-plus" aria-hidden="true"></span>
-          <span data-i18n="settings.title">НАСТРОЙКИ</span>
-        </button>
-        <div class="settings-body" id="settingsBody" hidden>
-          <div class="field">
-            <label data-i18n="field.theme">Цветовая тема</label>
-            <div class="theme-grid" id="themeGrid">
-              <button type="button" class="theme-card" data-theme="peach"><span class="theme-dot"></span><span data-i18n="theme.peach">Персик</span></button>
-              <button type="button" class="theme-card" data-theme="mint"><span class="theme-dot"></span><span data-i18n="theme.mint">Мята</span></button>
-              <button type="button" class="theme-card" data-theme="sky"><span class="theme-dot"></span><span data-i18n="theme.sky">Небо</span></button>
-              <button type="button" class="theme-card" data-theme="lavender"><span class="theme-dot"></span><span data-i18n="theme.lavender">Лаванда</span></button>
-              <button type="button" class="theme-card" data-theme="night"><span class="theme-dot"></span><span data-i18n="theme.night">Ночь</span></button>
-              <button type="button" class="theme-card" data-theme="mono"><span class="theme-dot"></span><span data-i18n="theme.mono">Монохром</span></button>
-            </div>
-          </div>
-          <div class="field">
-            <label data-i18n="field.language">Язык</label>
-            <div class="language-row" id="languageRow">
-              <button type="button" class="lang-card active" data-language="ru" title="Русский">РУС</button>
-              <button type="button" class="lang-card" data-language="en" title="English">ENG</button>
-            </div>
-          </div>
-          <div class="field">
-            <label data-i18n="field.logo">Логотип</label>
-            <div class="logo-row">
-              <img id="logoPreview" class="logo-preview" src="assets/logo.png" alt="Logo">
-              <div class="logo-actions">
-                <button type="button" class="pixel-btn ghost small" id="logoChooseBtn" data-i18n="logo.choose">ВЫБРАТЬ</button>
-                <button type="button" class="pixel-btn ghost small" id="logoResetBtn" data-i18n="logo.reset">СБРОС</button>
+            <div class="row2">
+              <div class="field">
+                <label for="dateInput" data-i18n="field.date">Дата</label>
+                <input id="dateInput" type="date" required />
+              </div>
+              <div class="field">
+                <label for="timeInput" data-i18n="field.time">Время</label>
+                <input id="timeInput" type="time" />
               </div>
             </div>
-            <p class="hint" id="logoHint" data-i18n="logo.hint">PNG, JPG или WebP. Показывается в шапке планера.</p>
-          </div>
-          <div class="field">
-            <label data-i18n="field.sound">Звук уведомления</label>
-            <div class="sound-row">
-              <button type="button" class="repeat-btn sound-select" id="soundSelectBtn" aria-haspopup="listbox" aria-expanded="false" data-i18n-aria-label="field.sound">
-                <span id="soundSelectLabel">Мягкий</span>
+            <div class="field">
+              <label data-i18n="field.repeat">Повтор</label>
+              <div class="repeat-field">
+                <button
+                  type="button"
+                  class="repeat-btn"
+                  id="repeatBtn"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                ></button>
+                <input type="hidden" id="repeatInput" value="none" />
+                <input
+                  type="number"
+                  id="repeatInterval"
+                  class="repeat-interval"
+                  min="2"
+                  max="365"
+                  step="1"
+                  value="2"
+                  hidden
+                  data-i18n-aria-label="repeat.interval"
+                  data-i18n-title="repeat.interval"
+                />
+              </div>
+            </div>
+            <div class="field">
+              <label for="tagsInput" data-i18n="field.tags">Теги</label>
+              <div class="tags-row">
+                <input
+                  id="tagsInput"
+                  type="text"
+                  maxlength="140"
+                  data-i18n-placeholder="placeholder.tags"
+                  placeholder="работа, дом"
+                  autocomplete="off"
+                />
+                <button
+                  type="button"
+                  class="pixel-btn ghost small tag-toggle"
+                  id="tagsToggle"
+                  aria-expanded="false"
+                  data-i18n-title="tags.toggle"
+                  data-i18n-aria-label="tags.toggle"
+                ></button>
+              </div>
+              <p class="hint" data-i18n="tags.hint">До 5 тегов через запятую.</p>
+            </div>
+            <div class="flag-row" role="group" aria-label="Флаги задачи">
+              <button
+                type="button"
+                class="flag-toggle zzz"
+                id="noNotifyToggle"
+                aria-pressed="false"
+                data-i18n-title="flag.noNotify"
+                data-i18n-aria-label="flag.noNotify"
+              >
+                <svg viewBox="0 0 20 16" aria-hidden="true">
+                  <path
+                    d="M2 2h5l-5 7h5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M9 5h4l-4 5h4"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M15 7h3l-3 4h3"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
               </button>
-              <button type="button" class="pixel-btn ghost sound-preview" id="soundPreviewBtn" data-i18n-title="sound.previewTitle" data-i18n-aria-label="sound.previewTitle" title="Прослушать" aria-label="Прослушать">
+              <button
+                type="button"
+                class="flag-toggle important"
+                id="importantToggle"
+                aria-pressed="false"
+                data-i18n-title="flag.important"
+                data-i18n-aria-label="flag.important"
+              >
                 <svg viewBox="0 0 16 16" aria-hidden="true">
-                  <path d="M2 6h3l4-3v10l-4-3H2z"></path>
-                  <path d="M11.5 5.5a4 4 0 0 1 0 5"></path>
-                  <path d="M13.2 3.8a6.5 6.5 0 0 1 0 8.4"></path>
+                  <rect x="6.8" y="1.5" width="2.4" height="8.5" rx="1.2" fill="currentColor" />
+                  <circle cx="8" cy="13" r="1.6" fill="currentColor" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="flag-toggle no-due"
+                id="noDueToggle"
+                aria-pressed="false"
+                data-i18n-title="flag.noDue"
+                data-i18n-aria-label="flag.noDue"
+              >
+                <svg viewBox="0 0 20 16" aria-hidden="true">
+                  <circle cx="8.2" cy="7.4" r="4.5" fill="none" stroke="currentColor" stroke-width="1.7" />
+                  <path
+                    d="M9.7 7a1.7 1.7 0 1 0-1.2 1.9"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    d="M2.2 13.4h12c2.3 0 3.4-1.3 3.4-3.3V9.1"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M16.9 9.2l-1-3.2M17.9 9.2l.8-3.2"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linecap="round"
+                  />
                 </svg>
               </button>
             </div>
-            <div class="sound-volume-row">
-              <svg class="sound-volume-icon" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M2 6h3l4-3v10l-4-3H2z"></path>
-              </svg>
-              <input type="range" id="soundVolume" min="0" max="100" step="1" value="80" data-i18n-aria-label="sound.volume">
-              <span class="sound-volume-value" id="soundVolumeValue">80%</span>
-            </div>
-            <p class="hint" id="soundHint" data-i18n="sound.hint">MP3, WAV, OGG или M4A, до 5 МБ.</p>
-          </div>
-          <div class="field">
-            <label data-i18n="field.tagSounds">Звуки по тегам</label>
-            <div class="tag-sound-editor">
-              <button type="button" class="repeat-btn tag-sound-select" id="tagSoundTagBtn" aria-haspopup="listbox" aria-expanded="false" data-i18n-aria-label="tagSound.select">
-                <span id="tagSoundTagLabel" data-i18n="tagSound.important">Важное</span>
-              </button>
-              <button type="button" class="repeat-btn tag-sound-select" id="tagSoundSoundBtn" aria-haspopup="listbox" aria-expanded="false" data-i18n-aria-label="tagSound.sound">
-                <span id="tagSoundSoundLabel" data-i18n="tagSound.general">Общий звук</span>
-              </button>
-            </div>
-            <button type="button" class="pixel-btn ghost small tag-sound-save" id="tagSoundSave" data-i18n="tagSound.save">СОХРАНИТЬ</button>
-            <div class="tag-sound-list" id="tagSoundList"></div>
-            <p class="hint" id="tagSoundHint" data-i18n="tagSound.hint">Приоритет: Важное → первый подходящий тег → общий звук.</p>
-          </div>
-          <div class="field">
-            <label data-i18n="field.hotkeys">Горячие клавиши</label>
-            <div class="hotkey-item">
-              <span class="hotkey-label" data-i18n="hotkey.planner">Открыть планер</span>
-              <div class="hotkey-row">
-                <input id="hotkeyInput" class="hotkey-input" readonly placeholder="Alt + Shift + Q">
-                <button type="button" class="pixel-btn ghost small" id="hotkeyReset" data-i18n="hotkey.clear">СБРОС</button>
+            <p class="hint" id="noNotifyHint" data-i18n="flag.noNotifyHint" hidden>
+              Задача без уведомления — напоминание не прозвучит.
+            </p>
+            <p class="hint" id="noDueHint" data-i18n="flag.noDueHint" hidden>Задача без даты и времени.</p>
+            <div class="field">
+              <label for="noteInput" data-i18n="field.note">Заметка</label>
+              <div class="note-row">
+                <textarea
+                  id="noteInput"
+                  rows="1"
+                  maxlength="1000"
+                  data-i18n-placeholder="placeholder.note"
+                  placeholder="Комментарий"
+                ></textarea>
               </div>
-              <p class="hint" id="hotkeyHint" data-i18n="hotkey.hint">Например, Ctrl+Shift+G. Работает, пока приложение запущено.</p>
             </div>
-            <div class="hotkey-item">
-              <span class="hotkey-label" data-i18n="hotkey.quick">Быстрое добавление</span>
-              <div class="hotkey-row">
-                <input id="quickHotkeyInput" class="hotkey-input" readonly placeholder="Ctrl + Alt + Space">
-                <button type="button" class="pixel-btn ghost small" id="quickHotkeyReset" data-i18n="hotkey.clear">СБРОС</button>
+            <div class="add-actions">
+              <button class="pixel-btn add-submit" type="submit" id="addSubmit" data-i18n="button.add">
+                + ДОБАВИТЬ
+              </button>
+              <button class="pixel-btn ghost small" type="button" id="cancelEdit" data-i18n="button.cancel" hidden>
+                ОТМЕНА
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card stats-card">
+          <button type="button" class="settings-toggle" id="statsToggle" aria-expanded="false">
+            <span class="settings-plus" aria-hidden="true"></span>
+            <span data-i18n="stats.title">СТАТИСТИКА</span>
+          </button>
+          <div class="settings-body" id="statsBody" hidden>
+            <div class="stats-grid">
+              <div class="stat-block">
+                <span class="stat-value" id="statToday">0</span>
+                <span class="stat-label" data-i18n="stats.today">СЕГОДНЯ</span>
               </div>
-              <p class="hint" id="quickHotkeyHint" data-i18n="hotkey.quickHint">Например, Ctrl+Alt+Space. Работает, пока приложение запущено.</p>
+              <div class="stat-block">
+                <span class="stat-value" id="statWeek">0</span>
+                <span class="stat-label" data-i18n="stats.week">ЗА 7 ДНЕЙ</span>
+              </div>
             </div>
+            <div class="stats-chart" id="statsChart"></div>
+            <p class="hint" id="statsHint"></p>
           </div>
-          <div class="settings-divider" aria-hidden="true"></div>
-          <label class="check-line">
-            <input type="checkbox" id="autostartToggle" class="pixel-check">
-            <span data-i18n="autostart.label">Автозапуск с Windows</span>
-          </label>
-          <label class="check-line">
-            <input type="checkbox" id="openPlannerToggle" class="pixel-check">
-            <span data-i18n="settings.openPlanner">Открывать планер при запуске</span>
-          </label>
-          <button class="pixel-btn ghost small" id="pinBtn" data-i18n="pin.button">ЗАКРЕПИТЬ ВИДЖЕТ НА СТОЛЕ</button>
-          <p class="hint" id="pinHint" data-i18n="pin.hint">Виджет живёт на рабочем столе за иконками.</p>
-          <label class="check-line" id="widgetOnTopLine" hidden>
-            <input type="checkbox" id="widgetOnTopToggle" class="pixel-check">
-            <span data-i18n="widget.onTop">Поверх окон</span>
-          </label>
-          <div class="field data-field">
-            <label data-i18n="field.data">Данные</label>
-            <div class="hotkey-row">
-              <button type="button" class="pixel-btn ghost small" id="exportBtn" data-i18n="data.export">ЭКСПОРТ</button>
-              <button type="button" class="pixel-btn ghost small" id="importBtn" data-i18n="data.import">ИМПОРТ</button>
-              <button type="button" class="pixel-btn ghost small" id="openDataBtn" data-i18n="data.openFolder">ПАПКА</button>
+        </section>
+
+        <section class="card settings-card">
+          <button type="button" class="settings-toggle" id="settingsToggle" aria-expanded="false">
+            <span class="settings-plus" aria-hidden="true"></span>
+            <span data-i18n="settings.title">НАСТРОЙКИ</span>
+          </button>
+          <div class="settings-body" id="settingsBody" hidden>
+            <div class="field">
+              <label data-i18n="field.theme">Цветовая тема</label>
+              <div class="theme-grid" id="themeGrid">
+                <button type="button" class="theme-card" data-theme="peach">
+                  <span class="theme-dot"></span><span data-i18n="theme.peach">Персик</span>
+                </button>
+                <button type="button" class="theme-card" data-theme="mint">
+                  <span class="theme-dot"></span><span data-i18n="theme.mint">Мята</span>
+                </button>
+                <button type="button" class="theme-card" data-theme="sky">
+                  <span class="theme-dot"></span><span data-i18n="theme.sky">Небо</span>
+                </button>
+                <button type="button" class="theme-card" data-theme="lavender">
+                  <span class="theme-dot"></span><span data-i18n="theme.lavender">Лаванда</span>
+                </button>
+                <button type="button" class="theme-card" data-theme="night">
+                  <span class="theme-dot"></span><span data-i18n="theme.night">Ночь</span>
+                </button>
+                <button type="button" class="theme-card" data-theme="mono">
+                  <span class="theme-dot"></span><span data-i18n="theme.mono">Монохром</span>
+                </button>
+              </div>
             </div>
-            <p class="hint" id="dataHint" data-i18n="data.hint">Экспорт и импорт задач в JSON.</p>
-          </div>
-          <div class="field">
-            <label for="cleanupSelect" data-i18n="field.cleanup">Архивация выполненных</label>
-            <select id="cleanupSelect">
-              <option value="never" data-i18n="cleanup.never">Не архивировать</option>
-              <option value="30" data-i18n="cleanup.30">Архивировать старше 30 дней</option>
-              <option value="90" data-i18n="cleanup.90">Архивировать старше 90 дней</option>
-            </select>
-            <p class="hint" id="cleanupHint" data-i18n="cleanup.hint">Выполненные задачи старше срока переносятся в архив. Удалить их можно в архиве.</p>
-          </div>
-          <div class="overdue-settings" id="overdueSettings">
-            <label class="overdue-settings-title" data-i18n="field.overdue">Просроченные задачи</label>
+            <div class="field">
+              <label for="fontFamilyInput" data-i18n="field.font">Шрифт</label>
+              <input
+                id="fontFamilyInput"
+                type="text"
+                maxlength="80"
+                placeholder="Например, Segoe UI"
+                data-i18n-placeholder="font.placeholder"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <p class="hint" data-i18n="font.hint">Название шрифта из системы. Пусто — стандартный шрифт Go, Now!.</p>
+            </div>
+            <div class="field">
+              <label data-i18n="field.opacity">Прозрачность окон</label>
+              <div class="opacity-row">
+                <span data-i18n="opacity.widget">Виджет</span
+                ><input id="widgetOpacity" type="range" min="30" max="100" step="5" value="100" /><span
+                  class="opacity-value"
+                  id="widgetOpacityValue"
+                  >100%</span
+                >
+              </div>
+              <div class="opacity-row">
+                <span data-i18n="opacity.quick">Быстрое добавление</span
+                ><input id="quickOpacity" type="range" min="30" max="100" step="5" value="100" /><span
+                  class="opacity-value"
+                  id="quickOpacityValue"
+                  >100%</span
+                >
+              </div>
+            </div>
+            <div class="field">
+              <label data-i18n="field.language">Язык</label>
+              <div class="language-row" id="languageRow">
+                <button type="button" class="lang-card active" data-language="ru" title="Русский">РУС</button>
+                <button type="button" class="lang-card" data-language="en" title="English">ENG</button>
+              </div>
+            </div>
+            <div class="field">
+              <label data-i18n="field.logo">Логотип</label>
+              <div class="logo-row">
+                <img id="logoPreview" class="logo-preview" src="assets/logo.png" alt="Logo" />
+                <div class="logo-actions">
+                  <button type="button" class="pixel-btn ghost small" id="logoChooseBtn" data-i18n="logo.choose">
+                    ВЫБРАТЬ
+                  </button>
+                  <button type="button" class="pixel-btn ghost small" id="logoResetBtn" data-i18n="logo.reset">
+                    СБРОС
+                  </button>
+                </div>
+              </div>
+              <p class="hint" id="logoHint" data-i18n="logo.hint">PNG, JPG или WebP. Показывается в шапке планера.</p>
+            </div>
+            <div class="field">
+              <label data-i18n="field.sound">Звук уведомления</label>
+              <div class="sound-row">
+                <button
+                  type="button"
+                  class="repeat-btn sound-select"
+                  id="soundSelectBtn"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  data-i18n-aria-label="field.sound"
+                >
+                  <span id="soundSelectLabel">Мягкий</span>
+                </button>
+                <button
+                  type="button"
+                  class="pixel-btn ghost sound-preview"
+                  id="soundPreviewBtn"
+                  data-i18n-title="sound.previewTitle"
+                  data-i18n-aria-label="sound.previewTitle"
+                  title="Прослушать"
+                  aria-label="Прослушать"
+                >
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M2 6h3l4-3v10l-4-3H2z"></path>
+                    <path d="M11.5 5.5a4 4 0 0 1 0 5"></path>
+                    <path d="M13.2 3.8a6.5 6.5 0 0 1 0 8.4"></path>
+                  </svg>
+                </button>
+              </div>
+              <div class="sound-volume-row">
+                <svg class="sound-volume-icon" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M2 6h3l4-3v10l-4-3H2z"></path>
+                </svg>
+                <input
+                  type="range"
+                  id="soundVolume"
+                  min="0"
+                  max="100"
+                  step="1"
+                  value="80"
+                  data-i18n-aria-label="sound.volume"
+                />
+                <span class="sound-volume-value" id="soundVolumeValue">80%</span>
+              </div>
+              <p class="hint" id="soundHint" data-i18n="sound.hint">MP3, WAV, OGG или M4A, до 5 МБ.</p>
+            </div>
+            <div class="field">
+              <label data-i18n="field.tagSounds">Звуки по тегам</label>
+              <div class="tag-sound-editor">
+                <button
+                  type="button"
+                  class="repeat-btn tag-sound-select"
+                  id="tagSoundTagBtn"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  data-i18n-aria-label="tagSound.select"
+                >
+                  <span id="tagSoundTagLabel" data-i18n="tagSound.important">Важное</span>
+                </button>
+                <button
+                  type="button"
+                  class="repeat-btn tag-sound-select"
+                  id="tagSoundSoundBtn"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  data-i18n-aria-label="tagSound.sound"
+                >
+                  <span id="tagSoundSoundLabel" data-i18n="tagSound.general">Общий звук</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                class="pixel-btn ghost small tag-sound-save"
+                id="tagSoundSave"
+                data-i18n="tagSound.save"
+              >
+                СОХРАНИТЬ
+              </button>
+              <div class="tag-sound-list" id="tagSoundList"></div>
+              <p class="hint" id="tagSoundHint" data-i18n="tagSound.hint">
+                Приоритет: Важное → первый подходящий тег → общий звук.
+              </p>
+            </div>
+            <div class="field">
+              <label data-i18n="field.hotkeys">Горячие клавиши</label>
+              <div class="hotkey-item">
+                <span class="hotkey-label" data-i18n="hotkey.planner">Открыть планер</span>
+                <div class="hotkey-row">
+                  <input id="hotkeyInput" class="hotkey-input" readonly placeholder="Alt + Shift + Q" />
+                  <button type="button" class="pixel-btn ghost small" id="hotkeyReset" data-i18n="hotkey.clear">
+                    СБРОС
+                  </button>
+                </div>
+                <p class="hint" id="hotkeyHint" data-i18n="hotkey.hint">
+                  Например, Ctrl+Shift+G. Работает, пока приложение запущено.
+                </p>
+              </div>
+              <div class="hotkey-item">
+                <span class="hotkey-label" data-i18n="hotkey.quick">Быстрое добавление</span>
+                <div class="hotkey-row">
+                  <input id="quickHotkeyInput" class="hotkey-input" readonly placeholder="Ctrl + Alt + Space" />
+                  <button type="button" class="pixel-btn ghost small" id="quickHotkeyReset" data-i18n="hotkey.clear">
+                    СБРОС
+                  </button>
+                </div>
+                <p class="hint" id="quickHotkeyHint" data-i18n="hotkey.quickHint">
+                  Например, Ctrl+Alt+Space. Работает, пока приложение запущено.
+                </p>
+              </div>
+            </div>
+            <div class="settings-divider" aria-hidden="true"></div>
             <label class="check-line">
-              <input type="checkbox" id="overdueHighlightToggle" class="pixel-check" checked>
-              <span data-i18n="overdue.enable">Подсвечивать просроченные</span>
+              <input type="checkbox" id="autostartToggle" class="pixel-check" />
+              <span data-i18n="autostart.label">Автозапуск с Windows</span>
             </label>
-            <div class="overdue-colors-row">
-              <label class="overdue-color-item">
-                <span data-i18n="overdue.colorBlue">Просрочка: час</span>
-                <input type="color" id="overdueBlueColor" value="#3b82f6">
-              </label>
-              <label class="overdue-color-item">
-                <span data-i18n="overdue.colorOrange">Просрочка: день</span>
-                <input type="color" id="overdueOrangeColor" value="#f59e0b">
-              </label>
-              <label class="overdue-color-item">
-                <span data-i18n="overdue.colorRed">Просрочка: 3+ дня</span>
-                <input type="color" id="overdueRedColor" value="#dc2626">
-              </label>
+            <label class="check-line">
+              <input type="checkbox" id="openPlannerToggle" class="pixel-check" />
+              <span data-i18n="settings.openPlanner">Открывать планер при запуске</span>
+            </label>
+            <button class="pixel-btn ghost small" id="pinBtn" data-i18n="pin.button">ЗАКРЕПИТЬ ВИДЖЕТ НА СТОЛЕ</button>
+            <p class="hint" id="pinHint" data-i18n="pin.hint">Виджет живёт на рабочем столе за иконками.</p>
+            <label class="check-line" id="widgetOnTopLine" hidden>
+              <input type="checkbox" id="widgetOnTopToggle" class="pixel-check" />
+              <span data-i18n="widget.onTop">Поверх окон</span>
+            </label>
+            <div class="field data-field">
+              <label data-i18n="field.data">Данные</label>
+              <div class="hotkey-row data-row">
+                <button type="button" class="pixel-btn ghost small" id="exportBtn" data-i18n="data.export">
+                  ЭКСПОРТ
+                </button>
+                <button type="button" class="pixel-btn ghost small" id="importBtn" data-i18n="data.import">
+                  ИМПОРТ
+                </button>
+                <button type="button" class="pixel-btn ghost small" id="openDataBtn" data-i18n="data.openFolder">
+                  ПАПКА
+                </button>
+              </div>
+              <div class="hotkey-row data-row">
+                <button type="button" class="pixel-btn ghost small" id="exportIcsBtn" data-i18n="data.exportIcs">
+                  ICS
+                </button>
+                <button type="button" class="pixel-btn ghost small" id="importIcsBtn" data-i18n="data.importIcs">
+                  ИМПОРТ ICS
+                </button>
+                <button type="button" class="pixel-btn ghost small" id="exportCsvBtn" data-i18n="data.exportCsv">
+                  CSV
+                </button>
+                <button type="button" class="pixel-btn ghost small" id="exportMdBtn" data-i18n="data.exportMd">
+                  MD
+                </button>
+              </div>
+              <p class="hint" id="dataHint" data-i18n="data.hint">Экспорт и импорт задач: JSON, ICS, CSV, MD.</p>
             </div>
-            <p class="hint" id="overdueHint"></p>
+            <div class="field">
+              <label for="cleanupSelect" data-i18n="field.cleanup">Архивация выполненных</label>
+              <select id="cleanupSelect">
+                <option value="never" data-i18n="cleanup.never">Не архивировать</option>
+                <option value="30" data-i18n="cleanup.30">Архивировать старше 30 дней</option>
+                <option value="90" data-i18n="cleanup.90">Архивировать старше 90 дней</option>
+              </select>
+              <p class="hint" id="cleanupHint" data-i18n="cleanup.hint">
+                Выполненные задачи старше срока переносятся в архив. Удалить их можно в архиве.
+              </p>
+            </div>
+            <div class="overdue-settings" id="overdueSettings">
+              <label class="overdue-settings-title" data-i18n="field.overdue">Просроченные задачи</label>
+              <label class="check-line">
+                <input type="checkbox" id="overdueHighlightToggle" class="pixel-check" checked />
+                <span data-i18n="overdue.enable">Подсвечивать просроченные</span>
+              </label>
+              <div class="overdue-colors-row">
+                <label class="overdue-color-item">
+                  <span data-i18n="overdue.colorBlue">Просрочка: час</span>
+                  <input type="color" id="overdueBlueColor" value="#3b82f6" />
+                </label>
+                <label class="overdue-color-item">
+                  <span data-i18n="overdue.colorOrange">Просрочка: день</span>
+                  <input type="color" id="overdueOrangeColor" value="#f59e0b" />
+                </label>
+                <label class="overdue-color-item">
+                  <span data-i18n="overdue.colorRed">Просрочка: 3+ дня</span>
+                  <input type="color" id="overdueRedColor" value="#dc2626" />
+                </label>
+              </div>
+              <p class="hint" id="overdueHint"></p>
+            </div>
+            <div class="field">
+              <label data-i18n="field.snoozePresets">Отложить напоминание</label>
+              <div class="snooze-preset-list" id="snoozePresetList"></div>
+              <div class="snooze-preset-add">
+                <input
+                  type="number"
+                  id="snoozePresetValue"
+                  min="1"
+                  max="527040"
+                  step="1"
+                  value="10"
+                  data-i18n-aria-label="snooze.presetValue"
+                />
+                <select id="snoozePresetUnit">
+                  <option value="1" data-i18n="snooze.unitMin">мин</option>
+                  <option value="60" data-i18n="snooze.unitHour">ч</option>
+                  <option value="1440" data-i18n="snooze.unitDay">дн</option>
+                </select>
+                <button type="button" class="pixel-btn ghost small" id="snoozePresetAdd" data-i18n="snooze.add">
+                  ДОБАВИТЬ
+                </button>
+                <button
+                  type="button"
+                  class="pixel-btn ghost small"
+                  id="snoozePresetCancel"
+                  data-i18n="button.cancel"
+                  hidden
+                >
+                  ОТМЕНА
+                </button>
+              </div>
+              <p class="hint" data-i18n="snooze.presetsHint">
+                Кнопки в окне напоминания. Нажмите на кнопку, чтобы изменить время. Первая — по умолчанию.
+              </p>
+            </div>
+            <div class="field">
+              <label data-i18n="field.mcp">MCP для AI-агента</label>
+              <button type="button" class="pixel-btn ghost small" id="mcpBtn" data-i18n="mcp.button">
+                ПОДКЛЮЧИТЬ MCP
+              </button>
+              <p class="hint" data-i18n="mcp.short">Дайте агенту доступ к вашим задачам.</p>
+            </div>
+            <div class="field">
+              <label data-i18n="field.updates">Обновления</label>
+              <button type="button" class="pixel-btn ghost small" id="updateBtn" data-i18n="update.button">
+                ПРОВЕРИТЬ ОБНОВЛЕНИЯ
+              </button>
+              <p class="hint" id="updateHint" data-i18n="update.hint">Проверка обновлений на GitHub.</p>
+            </div>
+            <p class="hint app-version" id="appVersion"></p>
           </div>
-          <div class="field">
-            <label data-i18n="field.mcp">MCP для AI-агента</label>
-            <button type="button" class="pixel-btn ghost small" id="mcpBtn" data-i18n="mcp.button">ПОДКЛЮЧИТЬ MCP</button>
-            <p class="hint" data-i18n="mcp.short">Дайте агенту доступ к вашим задачам.</p>
-          </div>
-          <div class="field">
-            <label data-i18n="field.updates">Обновления</label>
-            <button type="button" class="pixel-btn ghost small" id="updateBtn" data-i18n="update.button">ПРОВЕРИТЬ ОБНОВЛЕНИЯ</button>
-            <p class="hint" id="updateHint" data-i18n="update.hint">Проверка обновлений на GitHub.</p>
-          </div>
-          <p class="hint app-version" id="appVersion"></p>
+        </section>
+      </aside>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+      <span class="toast-text" id="toastText"></span>
+      <button type="button" class="pixel-btn small" id="toastUndo" data-i18n="toast.undo">ОТМЕНИТЬ</button>
+    </div>
+
+    <div class="sound-overlay" id="soundNameOverlay" hidden>
+      <div class="sound-modal" role="dialog" aria-modal="true" aria-labelledby="soundNameTitle">
+        <h3 id="soundNameTitle" data-i18n="sound.nameTitle">Название звука</h3>
+        <input
+          id="soundNameInput"
+          type="text"
+          maxlength="40"
+          autocomplete="off"
+          spellcheck="false"
+          data-i18n-placeholder="sound.namePlaceholder"
+        />
+        <p class="hint" id="soundNameHint" data-i18n="sound.nameHint">Так звук будет называться в списке.</p>
+        <div class="sound-modal-actions">
+          <button type="button" class="pixel-btn" id="soundNameSave" data-i18n="sound.save">СОХРАНИТЬ</button>
+          <button type="button" class="pixel-btn ghost" id="soundNameCancel" data-i18n="sound.cancel">ОТМЕНА</button>
         </div>
-      </section>
-    </aside>
-  </div>
-
-  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
-    <span class="toast-text" id="toastText"></span>
-    <button type="button" class="pixel-btn small" id="toastUndo" data-i18n="toast.undo">ОТМЕНИТЬ</button>
-  </div>
-
-  <div class="sound-overlay" id="soundNameOverlay" hidden>
-    <div class="sound-modal" role="dialog" aria-modal="true" aria-labelledby="soundNameTitle">
-      <h3 id="soundNameTitle" data-i18n="sound.nameTitle">Название звука</h3>
-      <input id="soundNameInput" type="text" maxlength="40" autocomplete="off" spellcheck="false" data-i18n-placeholder="sound.namePlaceholder">
-      <p class="hint" id="soundNameHint" data-i18n="sound.nameHint">Так звук будет называться в списке.</p>
-      <div class="sound-modal-actions">
-        <button type="button" class="pixel-btn" id="soundNameSave" data-i18n="sound.save">СОХРАНИТЬ</button>
-        <button type="button" class="pixel-btn ghost" id="soundNameCancel" data-i18n="sound.cancel">ОТМЕНА</button>
       </div>
     </div>
-  </div>
 
-  <div class="palette-overlay" id="paletteOverlay" hidden>
-    <div class="palette-modal" role="dialog" aria-modal="true" aria-labelledby="paletteTitle">
-      <div class="palette-head">
-        <h3 id="paletteTitle" data-i18n="palette.title">КОМАНДЫ</h3>
-        <kbd class="palette-esc">Esc</kbd>
+    <div class="palette-overlay" id="paletteOverlay" hidden>
+      <div class="palette-modal" role="dialog" aria-modal="true" aria-labelledby="paletteTitle">
+        <div class="palette-head">
+          <h3 id="paletteTitle" data-i18n="palette.title">КОМАНДЫ</h3>
+          <kbd class="palette-esc">Esc</kbd>
+        </div>
+        <input
+          id="paletteInput"
+          type="text"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded="true"
+          aria-controls="paletteList"
+          aria-activedescendant=""
+          data-i18n-placeholder="palette.placeholder"
+          placeholder="Команда или задача..."
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <ul id="paletteList" class="palette-list" role="listbox" aria-labelledby="paletteTitle"></ul>
+        <p class="palette-hint" id="paletteHint" data-i18n="palette.hint">
+          ↑↓ — выбор · Enter — выполнить · Esc — закрыть
+        </p>
       </div>
-      <input id="paletteInput" type="text" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="paletteList" aria-activedescendant="" data-i18n-placeholder="palette.placeholder" placeholder="Команда или задача..." autocomplete="off" spellcheck="false">
-      <ul id="paletteList" class="palette-list" role="listbox" aria-labelledby="paletteTitle"></ul>
-      <p class="palette-hint" id="paletteHint" data-i18n="palette.hint">↑↓ — выбор · Enter — выполнить · Esc — закрыть</p>
     </div>
-  </div>
 
-  <div class="mcp-overlay" id="mcpOverlay" hidden>
-    <div class="mcp-modal" role="dialog" aria-modal="true" aria-labelledby="mcpTitle">
-      <div class="mcp-head">
-        <h3 id="mcpTitle" data-i18n="mcp.title">Подключить MCP</h3>
-        <button type="button" class="pixel-btn ghost small" id="mcpClose" data-i18n="mcp.close">ЗАКРЫТЬ</button>
+    <div class="mcp-overlay" id="mcpOverlay" hidden>
+      <div class="mcp-modal" role="dialog" aria-modal="true" aria-labelledby="mcpTitle">
+        <div class="mcp-head">
+          <h3 id="mcpTitle" data-i18n="mcp.title">Подключить MCP</h3>
+          <button type="button" class="pixel-btn ghost small" id="mcpClose" data-i18n="mcp.close">ЗАКРЫТЬ</button>
+        </div>
+        <p class="mcp-text" data-i18n="mcp.intro">Go, Now! умеет работать с AI-агентами через MCP.</p>
+        <ul class="mcp-list">
+          <li data-i18n="mcp.what1">Смотреть задачи: на сегодня, за период, по поиску.</li>
+          <li data-i18n="mcp.what2">Добавлять одну или несколько задач.</li>
+          <li data-i18n="mcp.what3">Редактировать, выполнять, откладывать и удалять.</li>
+          <li data-i18n="mcp.what4">Смотреть статистику, теги и архив.</li>
+          <li data-i18n="mcp.what5">Изменения сразу появляются в планере и виджете.</li>
+        </ul>
+        <h4 class="mcp-subtitle" data-i18n="mcp.commandTitle">Команда для подключения</h4>
+        <div class="mcp-clients" id="mcpClients"></div>
+        <p class="hint" id="mcpMissing" hidden data-i18n="mcp.missing">MCP-сервер не найден в этой сборке.</p>
+        <p class="hint mcp-note" data-i18n="mcp.note">
+          Приложение запущено — изменения сразу в интерфейсе; закрыто — сервер пишет в файл. Всё локально, без
+          интернета.
+        </p>
       </div>
-      <p class="mcp-text" data-i18n="mcp.intro">Go, Now! умеет работать с AI-агентами через MCP.</p>
-      <ul class="mcp-list">
-        <li data-i18n="mcp.what1">Смотреть задачи: на сегодня, за период, по поиску.</li>
-        <li data-i18n="mcp.what2">Добавлять одну или несколько задач.</li>
-        <li data-i18n="mcp.what3">Редактировать, выполнять, откладывать и удалять.</li>
-        <li data-i18n="mcp.what4">Смотреть статистику, теги и архив.</li>
-        <li data-i18n="mcp.what5">Изменения сразу появляются в планере и виджете.</li>
-      </ul>
-      <h4 class="mcp-subtitle" data-i18n="mcp.commandTitle">Команда для подключения</h4>
-      <div class="mcp-clients" id="mcpClients"></div>
-      <p class="hint" id="mcpMissing" hidden data-i18n="mcp.missing">MCP-сервер не найден в этой сборке.</p>
-      <p class="hint mcp-note" data-i18n="mcp.note">Приложение запущено — изменения сразу в интерфейсе; закрыто — сервер пишет в файл. Всё локально, без интернета.</p>
     </div>
-  </div>
 
-  <script src="shared/i18n.js"></script>
-  <script src="shared/overdue.js"></script>
-  <script src="shared/picker.js"></script>
-  <script src="shared/sound.js"></script>
-  <script src="planner.js"></script>
-</body>
+    <script src="shared/i18n.js"></script>
+    <script src="shared/appearance.js"></script>
+    <script src="shared/overdue.js"></script>
+    <script src="shared/picker.js"></script>
+    <script src="shared/sound.js"></script>
+    <script src="planner.js"></script>
+  </body>
 </html>

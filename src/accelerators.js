@@ -113,16 +113,19 @@ function displayAccelerator(value, platform) {
   const normalized = normalizeAccelerator(value);
   if (normalized === null) return value == null ? '' : String(value);
   if (!normalized) return '';
-  return normalized.split('+').map((part) => {
-    if (part === 'CommandOrControl') return platform === 'darwin' ? 'Cmd' : 'Ctrl';
-    if (part === 'Command') return 'Cmd';
-    if (part === 'Ctrl') return 'Ctrl';
-    if (part === 'Alt') return platform === 'darwin' ? 'Option' : 'Alt';
-    if (part === 'AltGr') return 'AltGr';
-    if (part === 'Shift') return 'Shift';
-    if (part === 'Super') return platform === 'darwin' ? 'Cmd' : 'Win';
-    return part;
-  }).join(' + ');
+  return normalized
+    .split('+')
+    .map((part) => {
+      if (part === 'CommandOrControl') return platform === 'darwin' ? 'Cmd' : 'Ctrl';
+      if (part === 'Command') return 'Cmd';
+      if (part === 'Ctrl') return 'Ctrl';
+      if (part === 'Alt') return platform === 'darwin' ? 'Option' : 'Alt';
+      if (part === 'AltGr') return 'AltGr';
+      if (part === 'Shift') return 'Shift';
+      if (part === 'Super') return platform === 'darwin' ? 'Cmd' : 'Win';
+      return part;
+    })
+    .join(' + ');
 }
 
 module.exports = {

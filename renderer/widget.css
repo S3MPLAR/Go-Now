@@ -9,8 +9,8 @@ body {
   display: flex;
   flex-direction: column;
   background: var(--bg);
-  border: 1px solid var(--peach-deep);
-  box-shadow: none;
+  border: 2px solid var(--line);
+  box-shadow: 3px 3px 0 var(--shadow);
   padding: 12px;
   gap: 10px;
 }
@@ -45,11 +45,7 @@ body {
   height: 12px;
   box-sizing: border-box;
   background-color: var(--panel);
-  background-image: repeating-linear-gradient(
-    90deg,
-    transparent 0 6px,
-    var(--peach) 6px 8px
-  );
+  background-image: repeating-linear-gradient(90deg, transparent 0 6px, var(--peach) 6px 8px);
   border: 2px solid var(--line);
   box-shadow: 2px 2px 0 var(--shadow);
   overflow: hidden;
@@ -60,11 +56,7 @@ body {
   height: 100%;
   width: 0;
   background-color: var(--pink);
-  background-image: repeating-linear-gradient(
-    90deg,
-    var(--pink-deep) 0 4px,
-    var(--pink) 4px 8px
-  );
+  background-image: repeating-linear-gradient(90deg, var(--pink-deep) 0 4px, var(--pink) 4px 8px);
   box-shadow:
     inset 0 2px 0 rgba(255, 255, 255, 0.22),
     inset 0 -2px 0 rgba(0, 0, 0, 0.2);
@@ -123,7 +115,7 @@ body {
 }
 
 .task-title {
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.2;
   word-break: break-word;
 }
@@ -323,6 +315,20 @@ body {
   justify-content: center;
 }
 
+.move-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 12px;
+  height: 12px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml;charset=utf-8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='black' d='M2 7h8V4l4 4-4 4V9H2z'/></svg>")
+    center / 12px 12px no-repeat;
+  mask: url("data:image/svg+xml;charset=utf-8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='black' d='M2 7h8V4l4 4-4 4V9H2z'/></svg>")
+    center / 12px 12px no-repeat;
+}
+
 .move-btn:hover {
   background: var(--peach);
   color: var(--ink);
@@ -353,7 +359,9 @@ body {
   width: 4px;
   height: 4px;
   background: var(--ink-soft);
-  box-shadow: -5px -5px 0 var(--ink-soft), -10px -10px 0 var(--peach-deep);
+  box-shadow:
+    -5px -5px 0 var(--ink-soft),
+    -10px -10px 0 var(--peach-deep);
 }
 
 .plus-btn {
@@ -411,12 +419,16 @@ body {
   font-family: var(--font-display);
 }
 
-.task-title {
-  font-size: 16px;
-}
-
 .task-title,
 #addInput {
-  font-family: var(--font-task);
+  font-family: var(--font-custom, var(--font-task));
   font-weight: 700;
+}
+
+#addInput {
+  font-family: var(--font-custom, var(--font-display));
+}
+
+#addInput::placeholder {
+  font-family: var(--font-custom, var(--font-display));
 }

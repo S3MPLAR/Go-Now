@@ -18,7 +18,7 @@ child.stdout.on('data', (chunk) => {
     const line = buffer.slice(0, index).trim();
     buffer = buffer.slice(index + 1);
     if (line) {
-      let message = null;
+      let message;
       try {
         message = JSON.parse(line);
       } catch (err) {
@@ -56,7 +56,7 @@ async function call(name, args) {
   const started = Date.now();
   const result = await rpc('tools/call', { name, arguments: args || {} });
   const text = result.content && result.content[0] ? result.content[0].text : '';
-  let parsed = null;
+  let parsed;
   try {
     parsed = JSON.parse(text);
   } catch (err) {

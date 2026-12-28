@@ -6,4 +6,6 @@ docs/
 coverage/
 test-results/
 playwright-report/
+target/
+mcp/gonow-mcp.js
 package-lock.json

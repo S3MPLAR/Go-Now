@@ -1,7 +1,10 @@
 const BUILTIN_SOUND_IDS = new Set(['soft', 'pixel', 'bell', 'pulse', 'chime', 'click']);
 
 function normalizeTagKey(tag) {
-  const value = String(tag || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const value = String(tag || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
   return value ? `tag:${value}` : null;
 }
 
@@ -9,8 +12,9 @@ function soundExists(id, settings, availableIds) {
   if (typeof id !== 'string' || !id) return false;
   if (availableIds) return availableIds.has(id);
   if (BUILTIN_SOUND_IDS.has(id)) return true;
-  return Array.isArray(settings && settings.customSounds)
-    && settings.customSounds.some((item) => item && item.id === id);
+  return (
+    Array.isArray(settings && settings.customSounds) && settings.customSounds.some((item) => item && item.id === id)
+  );
 }
 
 function bindingFor(key, settings, availableIds) {
@@ -21,9 +25,7 @@ function bindingFor(key, settings, availableIds) {
 }
 
 function resolveTaskSound(task, settings, availableIds) {
-  const fallback = settings && typeof settings.notificationSound === 'string'
-    ? settings.notificationSound
-    : 'soft';
+  const fallback = settings && typeof settings.notificationSound === 'string' ? settings.notificationSound : 'soft';
   if (task && task.important) {
     const important = bindingFor('important', settings, availableIds);
     if (important) return important;

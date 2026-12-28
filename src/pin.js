@@ -94,7 +94,11 @@ function pinWithPowerShell(hwnd) {
   const scriptPath = path.join(app.getPath('userData'), 'pin-widget.ps1');
   try {
     fs.mkdirSync(path.dirname(scriptPath), { recursive: true });
-    fs.writeFileSync(scriptPath, PS_SCRIPT.replace('__HWND__', hwnd.toString()).replace('__MODE__', process.env.PP_PINMODE || 'framechanged'), 'utf8');
+    fs.writeFileSync(
+      scriptPath,
+      PS_SCRIPT.replace('__HWND__', hwnd.toString()).replace('__MODE__', process.env.PP_PINMODE || 'framechanged'),
+      'utf8'
+    );
   } catch (err) {
     console.error('[pin] cannot write script:', err.message);
     return Promise.resolve(false);

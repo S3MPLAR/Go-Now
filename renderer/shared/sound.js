@@ -52,7 +52,7 @@
     master.gain.value = volume;
     master.connect(context.destination);
     const now = context.currentTime + 0.01;
-    let total = 1;
+    let total;
     if (id === 'pixel') {
       [880, 1174.66, 1567.98].forEach((frequency, index) => {
         tone(context, master, now + index * 0.09, 0.08, frequency, 'square', 0.024);

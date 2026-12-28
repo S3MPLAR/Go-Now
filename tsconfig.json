@@ -12,9 +12,5 @@
     "types": ["node"],
     "lib": ["ES2022", "DOM"]
   },
-  "include": [
-    "src/data-transfer.js",
-    "src/accelerators.js",
-    "src/sound-routing.js"
-  ]
+  "include": ["src/data-transfer.js", "src/accelerators.js", "src/sound-routing.js"]
 }

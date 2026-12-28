@@ -1,7 +1,7 @@
 name: Идея
 description: Предложение по улучшению
-title: "[Идея]: "
-labels: ["enhancement"]
+title: '[Идея]: '
+labels: ['enhancement']
 body:
   - type: textarea
     id: problem

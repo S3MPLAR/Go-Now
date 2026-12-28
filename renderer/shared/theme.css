@@ -13,7 +13,9 @@
   font-weight: 400;
   font-display: swap;
   src: url('../assets/fonts/tiny5-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @font-face {
@@ -49,6 +51,63 @@
   --line: var(--ink);
   --on-accent: var(--ink);
   --shadow: rgba(185, 62, 104, 0.28);
+  --motion-fast: 80ms;
+  --motion-base: 140ms;
+  --ease-pixel: steps(4, end);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@keyframes check-pop {
+  from {
+    opacity: 0.4;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 html[data-theme='mint'] {
@@ -200,7 +259,13 @@ button {
   padding: 8px 12px;
   cursor: pointer;
   box-shadow: 3px 3px 0 var(--line);
-  transition: transform 0.05s ease;
+  line-height: 1.15;
+  transition:
+    background-color var(--motion-fast) linear,
+    color var(--motion-fast) linear,
+    border-color var(--motion-fast) linear,
+    transform 60ms linear,
+    box-shadow 60ms linear;
 }
 
 .pixel-btn:hover {
@@ -229,13 +294,15 @@ button {
 .pixel-btn.small {
   padding: 6px 10px;
   font-size: 12px;
+  line-height: 1.15;
 }
 
 input,
 select,
 textarea {
   font-family: var(--font-display);
-  font-size: 15px;
+  font-size: 14px;
+  line-height: 1.25;
   color: var(--ink);
   background: var(--panel);
   border: 2px solid var(--line);
@@ -297,10 +364,22 @@ textarea:focus {
   background: var(--pink);
 }
 
+.checkbox {
+  transition:
+    background-color var(--motion-fast) linear,
+    transform 60ms linear;
+}
+
+.checkbox:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
 .checkbox.checked::after {
   content: '';
   width: 14px;
   height: 14px;
+  animation: check-pop 100ms var(--ease-pixel) both;
   background-color: var(--on-accent);
   -webkit-mask-image: url('../assets/check.png');
   -webkit-mask-repeat: no-repeat;
@@ -314,6 +393,47 @@ textarea:focus {
 
 [hidden] {
   display: none !important;
+}
+
+.filter-chip,
+.theme-card,
+.lang-card,
+.repeat-btn,
+.win-btn,
+.quick-flag,
+.snooze-preset-remove,
+.tag-sound-remove,
+.restore-btn,
+.edit-btn,
+.del-btn,
+.move-btn,
+.flag-btn,
+.plus-btn,
+.tag-toggle {
+  transition:
+    background-color var(--motion-fast) linear,
+    color var(--motion-fast) linear,
+    border-color var(--motion-fast) linear,
+    transform 60ms linear,
+    box-shadow 60ms linear;
+}
+
+.filter-chip:active,
+.theme-card:active,
+.lang-card:active,
+.repeat-btn:active,
+.win-btn:active,
+.quick-flag:active,
+.snooze-preset-remove:active,
+.tag-sound-remove:active,
+.restore-btn:active,
+.edit-btn:active,
+.del-btn:active,
+.move-btn:active,
+.flag-btn:active,
+.tag-toggle:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
 }
 
 button:focus-visible,

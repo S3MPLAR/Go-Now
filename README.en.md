@@ -4,9 +4,9 @@ A pixel-art task planner with a desktop widget for Windows, macOS and Linux.
 Retro pixel graphics, six color themes, Russian and English UI, local-only data,
 and optional AI-assistant integration via MCP.
 
-Version 2.4.0 · Windows 10/11 (x64), macOS (x64 / arm64), Linux (x64) · MIT
+Version 2.5.0 · Windows 10/11 (x64), macOS (x64 / arm64), Linux (x64) · MIT
 
-**Download:** [Windows installer 2.4.0](https://github.com/S3MPLAR/Go-Now/releases/download/v2.4.0/gonow-2.4.0-setup.exe) · [Windows portable](https://github.com/S3MPLAR/Go-Now/releases/download/v2.4.0/gonow-2.4.0-portable.exe) · [all builds and releases](https://github.com/S3MPLAR/Go-Now/releases/latest)
+**Download:** [Windows installer 2.5.0](https://github.com/S3MPLAR/Go-Now/releases/download/v2.5.0/gonow-2.5.0-setup.exe) · [Windows portable](https://github.com/S3MPLAR/Go-Now/releases/download/v2.5.0/gonow-2.5.0-portable.exe) · [all builds and releases](https://github.com/S3MPLAR/Go-Now/releases/latest)
 
 Support the project: [Boosty](https://boosty.to/anc/donate)
 
@@ -30,7 +30,8 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
   pickers; without a date the task is created for today.
 - **Pixel date picker** — a custom calendar with month navigation, today
   highlight and Today/Clear buttons; time is picked with hour and minute columns
-  and a Now button.
+  and a Now button. Dates and times can also be typed manually — dots in dates are
+  inserted automatically (`25122026` → `25.12.2026`).
 - **Global hotkeys** — `Alt+Shift+Q` opens the planner by default, `Ctrl+Alt+Space`
   opens quick add. Both are configurable in settings: click a field to start
   recording (it blinks), the new combination is saved immediately, Esc cancels.
@@ -41,8 +42,9 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
   `#tags`, `!` (important) and "no date". The "No reminder" button mutes the
   reminder sound. Chips preview the parse before saving, Enter adds, Esc closes.
 - **Search and filters** — search across titles, notes and tags on all dates,
-  results grouped by day; filters All / Active / Done / Archive and a tag filter.
-  Completed tasks can be archived with one button, restored, or deleted forever;
+  results grouped by day; typing `#` shows a dropdown of known tags with keyboard
+  navigation. Filters All / Active / Done / Archive and a tag filter. Completed
+  tasks can be archived with one button, restored, or deleted forever;
   auto-archiving is configurable for 30 or 90 days.
 - **Command palette** — `Ctrl+K` (or `Cmd+K`): fuzzy command search, arrow keys
   and Enter; new task, search, day/week, archive, statistics, settings, MCP,
@@ -50,6 +52,10 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
 - **Important, tags and order** — the "!" flag lifts a task in the list; up to five
   tags per task, clicking a tag applies a filter; drag to reorder within a day,
   drop onto another day in the week view.
+- **Bulk mode** — the "Bulk" button lets you select tasks with checkboxes or by
+  sweeping with the left mouse button and apply Complete, Reopen, Move to today or
+  Delete. Selected tasks can be dragged with the left mouse button onto any weekday
+  in the week view.
 - **Undo** — deleting, completing, archiving, restoring and clearing the archive
   show a 6-second toast with an Undo button.
 - **Statistics** — done today, last 7 days and a day streak; a mini bar chart in
@@ -71,20 +77,24 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
   monitor/DPI changes the widget is brought back on screen. If Explorer restarts
   or the pin is lost, the widget is recreated/re-pinned automatically.
 - **Startup option** — disable opening the planner on launch (widget only).
-- **Export / import** — tasks can be saved to and loaded from JSON in settings
-  (import replaces the list after confirmation).
+- **Export / import** — export tasks to JSON, ICS, CSV and Markdown; import JSON
+  and ICS in settings (import replaces the list after confirmation).
 - **Repeats** — daily, weekly, monthly, weekdays, or every N days: completing a
   task creates the next one. Unchecking removes the auto-created copy.
 - **Reminders** — a compact popup with a configurable notification sound: task
-  title, note, clickable links. "Open", "Done" and "+10 min" buttons, auto-snooze
-  after a minute; double-click the card to open the planner.
+  title, note, clickable links. "Open", "Done" and "Snooze" buttons: one preset
+  snoozes immediately, several presets open a choice popup; up to 8 presets are
+  configurable in settings. Auto-snooze after a minute; double-click the card to
+  open the planner.
 - **Auto-update** — checks GitHub Releases on launch and every 6 hours, downloads
   in the background and offers a restart; "Check for updates" is available in the
   tray menu and settings.
 - **Tray and autostart** — the app minimizes to the tray; autostart with Windows
   (enabled after installation).
 - **Themes** — six palettes: Peach (default), Mint, Sky, Lavender, Night and
-  black-and-white Monochrome. Applied to the planner, widget and reminders.
+  black-and-white Monochrome. Applied to the planner, widget and reminders. You can
+  also pick a system font for task titles, notes and tags and adjust the opacity of
+  the widget and quick-add window.
 - **Custom logo** — PNG/JPG/WebP: the image is copied to the data folder and
   replaces the logo in the planner header; Reset restores the default.
 - **Notification sound** — 6 built-in options and up to 5 custom
@@ -110,7 +120,7 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
 
 **Windows 10/11 (x64)**
 
-1. Download `gonow-2.4.0-setup.exe` (installer) or `gonow-2.4.0-portable.exe`
+1. Download `gonow-2.5.0-setup.exe` (installer) or `gonow-2.5.0-portable.exe`
    (portable, no installation).
 2. Run it. The installer installs per-user (no administrator rights) and creates
    desktop and Start menu shortcuts.
@@ -118,12 +128,12 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
 
 **Linux (x64)**
 
-- AppImage: `chmod +x gonow-2.4.0-linux-x86_64.AppImage`, then run it.
-- Debian/Ubuntu: `sudo apt install ./gonow-2.4.0-linux-amd64.deb`.
+- AppImage: `chmod +x gonow-2.5.0-linux-x86_64.AppImage`, then run it.
+- Debian/Ubuntu: `sudo apt install ./gonow-2.5.0-linux-amd64.deb`.
 
 **macOS (x64 / arm64, unsigned)**
 
-- `gonow-2.4.0-mac-x64.dmg` or `.zip` (Intel); `gonow-2.4.0-mac-arm64.dmg` or
+- `gonow-2.5.0-mac-x64.dmg` or `.zip` (Intel); `gonow-2.5.0-mac-arm64.dmg` or
   `.zip` (Apple Silicon).
 - Gatekeeper may block the first launch: right-click `Go, Now!.app` → Open, or
   run `xattr -cr "/Applications/Go, Now!.app"`.
@@ -160,7 +170,7 @@ one CJS file. Requires Node.js >= 20. Tools:
 - `update_task` — edit by `id` (including `done`, `important`, `tags`);
 - `delete_task` — delete by `id`;
 - `complete_task` — complete or reopen a task;
-- `snooze_task` — snooze a reminder by N minutes;
+- `snooze_task` — snooze a reminder by N minutes (default: first preset in settings, up to 366 days);
 - `get_stats` — active, done, archived, overdue, today and 7-day counts;
 - `list_tags` — tags with task counts;
 - `archive_task` / `restore_task` — archive and restore by `id`.
