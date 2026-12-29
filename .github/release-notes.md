@@ -1,24 +1,22 @@
-# Go, Now! 2.5.0
+# Go, Now! 2.6.0
 
 Пиксельный планер задач с виджетом на рабочем столе для Windows, Linux и macOS.
 
 ## Что нового
 
-- **Массовый режим:** выделяйте несколько дел чекбоксами или ЛКМ-протяжкой и применяйте действия «Выполнить», «Вернуть», «На сегодня», «Удалить». Выбранные задачи можно перетащить левой кнопкой мыши на любой день недели в недельном виде.
-- **Гибкое отложение:** в настройках можно добавить, изменить и удалить до 8 пресетов «Отложить». Если пресет один, кнопка откладывает сразу; если несколько — открывается окно выбора кнопок.
-- **Свой шрифт:** системный шрифт применяется к названию дела, заметке и тегам. При очистке поля возвращается стандартный шрифт Go, Now!; при отсутствии кириллицы используется системный fallback.
-- **Ручной ввод даты и времени:** дату и время можно вводить цифрами, точки подставляются автоматически (`25122026` → `25.12.2026`).
-- **Теги в поиске:** при вводе `#` в строке поиска появляется список известных тегов с навигацией с клавиатуры.
-- **Экспорт и импорт:** экспорт задач в JSON, ICS, CSV и Markdown; импорт JSON и ICS.
-- **Оформление:** ползунки прозрачности виджета и окна быстрого добавления.
-- **MCP:** `snooze_task` учитывает первый пресет из настроек и допускает до 366 дней; `add_task` и `update_task` принимают `date/time = null`; исправлены тексты MCP-блока.
+- **Месячный вид:** календарная сетка месяца, перетаскивание задач между днями, двойной клик по пустому дню открывает форму с этой датой, клик по числу открывает день. Виды переключаются клавишами `1`/`2`/`3`, переход к сегодня — `T`.
+- **Шаблоны задач:** сохраняйте до 30 шаблонов из формы дела (название, заметка, время, повтор, важность и теги), применяйте их одним выбором и удаляйте; любую задачу можно дублировать.
+- **Сохранённые поиски:** сохраняйте запрос, фильтр и тег и выбирайте их в выпадающем списке при вводе в строку поиска; записи можно удалять, кнопка сохранения находится рядом со строкой поиска.
+- **Экспорт и импорт настроек:** сохраняйте настройки приложения в JSON и переносите их на другое устройство; задачи при этом не меняются.
+- **Темы:** единый выпадающий список тем с цветовыми точками; добавлены «Тёплый минимализм», «Ночной океан» и «Свежий сад» — всего девять тем.
+- **Надёжность и доступность:** блокировка файла данных, защита MCP от записи при работающем приложении, клавиатурная навигация и ARIA-атрибуты для видов и задач.
 
 ## Установка
 
 ### Windows 10/11 (x64)
 
-- `gonow-2.5.0-setup.exe` — установщик для текущего пользователя, без прав администратора.
-- `gonow-2.5.0-portable.exe` — портативная версия.
+- `gonow-2.6.0-setup.exe` — установщик для текущего пользователя, без прав администратора.
+- `gonow-2.6.0-portable.exe` — портативная версия.
 
 ### Linux (x64)
 
@@ -44,17 +42,16 @@
 
 ---
 
-# Go, Now! 2.5.0 (English)
+# Go, Now! 2.6.0 (English)
 
 A pixel-art task planner with a desktop widget for Windows, Linux and macOS.
 
-**Highlights:** bulk mode for completing, restoring, moving to today, deleting or
-dragging several selected tasks onto a weekday in Week view; configurable snooze
-presets (one-click default or a choice popup); custom system font for task titles,
-notes and tags; manual date/time entry with automatic dots; `#` tag suggestions in
-search; JSON/ICS/CSV/Markdown export and JSON/ICS import; widget and quick-add
-opacity sliders; MCP snooze defaults follow the first preset and support up to 366
-days, and `date/time = null` is accepted.
+**Highlights:** month view with drag-and-drop between days and keyboard shortcuts
+`1`/`2`/`3` and `T`; task templates (up to 30) and task duplication; saved searches
+in a search dropdown; settings export/import in JSON; a unified theme picker with
+nine palettes including Warm minimalism, Night ocean and Fresh garden; data-lock
+and MCP write-guard reliability improvements plus keyboard/ARIA accessibility
+updates.
 
 **Install:** download the asset for your platform above. Builds are unsigned; on
 first launch use SmartScreen “More info → Run anyway” or Gatekeeper right-click →

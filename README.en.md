@@ -1,12 +1,12 @@
 # Go, Now!
 
 A pixel-art task planner with a desktop widget for Windows, macOS and Linux.
-Retro pixel graphics, six color themes, Russian and English UI, local-only data,
+Retro pixel graphics, nine color themes, Russian and English UI, local-only data,
 and optional AI-assistant integration via MCP.
 
-Version 2.5.0 · Windows 10/11 (x64), macOS (x64 / arm64), Linux (x64) · MIT
+Version 2.6.0 · Windows 10/11 (x64), macOS (x64 / arm64), Linux (x64) · MIT
 
-**Download:** [Windows installer 2.5.0](https://github.com/S3MPLAR/Go-Now/releases/download/v2.5.0/gonow-2.5.0-setup.exe) · [Windows portable](https://github.com/S3MPLAR/Go-Now/releases/download/v2.5.0/gonow-2.5.0-portable.exe) · [all builds and releases](https://github.com/S3MPLAR/Go-Now/releases/latest)
+**Download:** [Windows installer 2.6.0](https://github.com/S3MPLAR/Go-Now/releases/download/v2.6.0/gonow-2.6.0-setup.exe) · [Windows portable](https://github.com/S3MPLAR/Go-Now/releases/download/v2.6.0/gonow-2.6.0-portable.exe) · [all builds and releases](https://github.com/S3MPLAR/Go-Now/releases/latest)
 
 Support the project: [Boosty](https://boosty.to/anc/donate)
 
@@ -28,6 +28,9 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
 - **Task editing** — the pencil button on a task (planner and widget) opens the
   "Current task" form with the same fields; Save updates the task, Cancel returns
   to "New task".
+- **Task templates** — save up to 30 templates from the task form (title, note,
+  time, repeat, important flag and tags), apply them in one selection and remove
+  the ones you no longer need; any task can be duplicated from the list.
 - **Date and time from the widget** — the "Date" button expands date and time
   pickers; without a date the task is created for today.
 - **Pixel date picker** — a custom calendar with month navigation, today
@@ -45,9 +48,11 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
   reminder sound. Chips preview the parse before saving, Enter adds, Esc closes.
 - **Search and filters** — search across titles, notes and tags on all dates,
   results grouped by day; typing `#` shows a dropdown of known tags with keyboard
-  navigation. Filters All / Active / Done / Archive and a tag filter. Completed
-  tasks can be archived with one button, restored, or deleted forever;
-  auto-archiving is configurable for 30 or 90 days.
+  navigation. A saved search (query, filter and tag) appears in a dropdown while
+  typing, and the current search can be saved with the button next to the search
+  field. Filters All / Active / Done / Archive and a tag filter. Completed tasks
+  can be archived with one button, restored, or deleted forever; auto-archiving is
+  configurable for 30 or 90 days.
 - **Command palette** — `Ctrl+K` (or `Cmd+K`): fuzzy command search, arrow keys
   and Enter; new task, search, day/week/month, archive, statistics, settings, MCP,
   export/import, data folder, themes and languages.
@@ -80,7 +85,8 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
   or the pin is lost, the widget is recreated/re-pinned automatically.
 - **Startup option** — disable opening the planner on launch (widget only).
 - **Export / import** — export tasks to JSON, ICS, CSV and Markdown; import JSON
-  and ICS in settings (import replaces the list after confirmation).
+  and ICS in settings (import replaces the list after confirmation). Settings can
+  also be exported and imported as a separate JSON file without touching tasks.
 - **Repeats** — daily, weekly, monthly, weekdays, or every N days: completing a
   task creates the next one. Unchecking removes the auto-created copy.
 - **Reminders** — a compact popup with a configurable notification sound: task
@@ -93,10 +99,11 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
   tray menu and settings.
 - **Tray and autostart** — the app minimizes to the tray; autostart with Windows
   (enabled after installation).
-- **Themes** — six palettes: Peach (default), Mint, Sky, Lavender, Night and
-  black-and-white Monochrome. Applied to the planner, widget and reminders. You can
-  also pick a system font for task titles, notes and tags and adjust the opacity of
-  the widget and quick-add window.
+- **Themes** — nine palettes: Peach (default), Mint, Sky, Lavender, Night,
+  Monochrome, Warm minimalism, Night ocean and Fresh garden, selected from a
+  dropdown. Applied to the planner, widget and reminders. You can also pick a
+  system font for task titles, notes and tags and adjust the opacity of the widget
+  and quick-add window.
 - **Custom logo** — PNG/JPG/WebP: the image is copied to the data folder and
   replaces the logo in the planner header; Reset restores the default.
 - **Notification sound** — 6 built-in options and up to 5 custom
@@ -124,7 +131,7 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
 
 **Windows 10/11 (x64)**
 
-1. Download `gonow-2.5.0-setup.exe` (installer) or `gonow-2.5.0-portable.exe`
+1. Download `gonow-2.6.0-setup.exe` (installer) or `gonow-2.6.0-portable.exe`
    (portable, no installation).
 2. Run it. The installer installs per-user (no administrator rights) and creates
    desktop and Start menu shortcuts.
@@ -132,12 +139,12 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
 
 **Linux (x64)**
 
-- AppImage: `chmod +x gonow-2.5.0-linux-x86_64.AppImage`, then run it.
-- Debian/Ubuntu: `sudo apt install ./gonow-2.5.0-linux-amd64.deb`.
+- AppImage: `chmod +x gonow-2.6.0-linux-x86_64.AppImage`, then run it.
+- Debian/Ubuntu: `sudo apt install ./gonow-2.6.0-linux-amd64.deb`.
 
 **macOS (x64 / arm64, unsigned)**
 
-- `gonow-2.5.0-mac-x64.dmg` or `.zip` (Intel); `gonow-2.5.0-mac-arm64.dmg` or
+- `gonow-2.6.0-mac-x64.dmg` or `.zip` (Intel); `gonow-2.6.0-mac-arm64.dmg` or
   `.zip` (Apple Silicon).
 - Gatekeeper may block the first launch: right-click `Go, Now!.app` → Open, or
   run `xattr -cr "/Applications/Go, Now!.app"`.
