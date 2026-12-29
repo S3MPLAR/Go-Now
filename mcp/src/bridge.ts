@@ -3,6 +3,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { acquireStoreLock, releaseStoreLock } from '../../src/store-lock';
 
 export type TaskRecord = Record<string, any>;
 
@@ -164,48 +165,12 @@ export function writeStore(data: StoreData): void {
   fs.renameSync(tmp, target);
 }
 
-function sleepSync(ms: number): void {
-  try {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-  } catch {}
-}
-
-export function acquireStoreLock(timeoutMs = 1500): string | null {
-  const lockPath = path.join(appDataDir(), 'store.lock');
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    try {
-      const fd = fs.openSync(lockPath, 'wx');
-      fs.writeSync(fd, JSON.stringify({ pid: process.pid, at: new Date().toISOString() }));
-      fs.closeSync(fd);
-      return lockPath;
-    } catch (err: any) {
-      if (err.code !== 'EEXIST') return null;
-      try {
-        const stat = fs.statSync(lockPath);
-        if (Date.now() - stat.mtimeMs > 10000) {
-          fs.unlinkSync(lockPath);
-          continue;
-        }
-      } catch {
-        continue;
-      }
-      sleepSync(50);
-    }
-  }
-  return null;
-}
-
-export function releaseStoreLock(lockPath: string | null): void {
-  if (!lockPath) return;
-  try {
-    fs.unlinkSync(lockPath);
-  } catch {}
-}
+export { acquireStoreLock, releaseStoreLock };
 
 export function withStoreLock<T>(fn: () => T): T {
   ensureFileFallback();
-  const lock = acquireStoreLock();
+  const lock = acquireStoreLock(appDataDir(), 1500);
+  if (!lock) throw new Error('Go, Now! data is busy; try again');
   try {
     return fn();
   } finally {

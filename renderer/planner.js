@@ -4,6 +4,10 @@
 
   const dayView = document.getElementById('dayView');
   const weekView = document.getElementById('weekView');
+  const monthView = document.getElementById('monthView');
+  const monthGrid = document.getElementById('monthGrid');
+  const monthWeekdays = document.getElementById('monthWeekdays');
+  const monthEmpty = document.getElementById('monthEmpty');
   const dayTitle = document.getElementById('dayTitle');
   const dayStats = document.getElementById('dayStats');
   const dayList = document.getElementById('dayList');
@@ -16,6 +20,7 @@
   const rangeLabel = document.getElementById('rangeLabel');
   const tabDay = document.getElementById('tabDay');
   const tabWeek = document.getElementById('tabWeek');
+  const tabMonth = document.getElementById('tabMonth');
   const searchView = document.getElementById('searchView');
   const searchInput = document.getElementById('searchInput');
   const searchInputWrap = document.getElementById('searchInputWrap');
@@ -235,6 +240,15 @@
     const offset = (dt.getDay() + 6) % 7;
     dt.setDate(dt.getDate() - offset);
     return toDateString(dt);
+  }
+
+  function shiftMonth(dateStr, delta) {
+    const dt = parseDate(dateStr);
+    const day = dt.getDate();
+    const target = new Date(dt.getFullYear(), dt.getMonth() + delta, 1, 12, 0, 0, 0);
+    const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+    target.setDate(Math.min(day, lastDay));
+    return toDateString(target);
   }
 
   function shortDate(dateStr) {
@@ -618,7 +632,8 @@
         searchResults: searchResults.scrollTop,
         searchView: searchView.scrollTop,
         dayView: dayView.scrollTop,
-        weekGrid: weekGrid.scrollTop
+        weekGrid: weekGrid.scrollTop,
+        monthGrid: monthGrid.scrollTop
       }
     };
   }
@@ -632,6 +647,7 @@
     searchView.scrollTop = state.scroll.searchView;
     dayView.scrollTop = state.scroll.dayView;
     weekGrid.scrollTop = state.scroll.weekGrid;
+    monthGrid.scrollTop = state.scroll.monthGrid;
     if (state.activeId) {
       const byId = document.getElementById(state.activeId);
       if (byId && typeof byId.focus === 'function') {
@@ -669,6 +685,7 @@
     if (isSearchActive()) {
       dayView.hidden = true;
       weekView.hidden = true;
+      monthView.hidden = true;
       searchView.hidden = false;
       renderSearch();
     } else {
@@ -676,15 +693,25 @@
       if (view === 'day') {
         dayView.hidden = false;
         weekView.hidden = true;
+        monthView.hidden = true;
         renderDay();
-      } else {
+      } else if (view === 'week') {
         dayView.hidden = true;
         weekView.hidden = false;
+        monthView.hidden = true;
         renderWeek();
+      } else {
+        dayView.hidden = true;
+        weekView.hidden = true;
+        monthView.hidden = false;
+        renderMonth();
       }
     }
-    tabDay.classList.toggle('active', view === 'day');
-    tabWeek.classList.toggle('active', view === 'week');
+    for (const tab of [tabDay, tabWeek, tabMonth]) {
+      const active = !isSearchActive() && view === tab.dataset.view;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+    }
     syncBulkUi();
     restoreViewState(viewState);
   }
@@ -1255,11 +1282,144 @@
     weekGrid.replaceChildren(weekFrag);
   }
 
+  function openDayFromCalendar(dateStr) {
+    clearSearch();
+    selectedDate = dateStr;
+    view = 'day';
+    render();
+  }
+
+  function startAddForDate(dateStr) {
+    ppPicker.set(dateInput, dateStr);
+    titleInput.focus();
+    titleInput.scrollIntoView({ block: 'nearest' });
+  }
+
+  function renderMonth() {
+    const anchor = parseDate(selectedDate);
+    const year = anchor.getFullYear();
+    const month = anchor.getMonth();
+    rangeLabel.textContent = `${window.i18n.month(month)} ${year}`;
+    monthGrid.setAttribute('aria-label', t('month.label'));
+
+    const weekdaysFrag = document.createDocumentFragment();
+    for (const dayIndex of [1, 2, 3, 4, 5, 6, 0]) {
+      const label = document.createElement('div');
+      label.className = 'month-weekday';
+      label.textContent = window.i18n.weekdayShort(dayIndex);
+      weekdaysFrag.appendChild(label);
+    }
+    monthWeekdays.replaceChildren(weekdaysFrag);
+
+    const first = new Date(year, month, 1, 12, 0, 0, 0);
+    const offset = (first.getDay() + 6) % 7;
+    const gridStart = addDays(toDateString(first), -offset);
+    const tasksByDate = new Map();
+    for (const task of allTasks) {
+      if (!task.date) continue;
+      const list = tasksByDate.get(task.date);
+      if (list) list.push(task);
+      else tasksByDate.set(task.date, [task]);
+    }
+    const today = todayString();
+    const gridFrag = document.createDocumentFragment();
+    let monthTaskCount = 0;
+    const maxVisibleTasks = 3;
+
+    for (let i = 0; i < 42; i += 1) {
+      const dateStr = addDays(gridStart, i);
+      const dt = parseDate(dateStr);
+      const inMonth = dt.getFullYear() === year && dt.getMonth() === month;
+      const tasks = sortTasks(tasksByDate.get(dateStr) || []);
+      if (inMonth) monthTaskCount += tasks.length;
+
+      const cell = document.createElement('div');
+      cell.className = `month-cell${inMonth ? '' : ' outside'}${dateStr === today ? ' today' : ''}`;
+      cell.dataset.date = dateStr;
+      cell.setAttribute('role', 'gridcell');
+      cell.setAttribute(
+        'aria-label',
+        `${window.i18n.weekdayFull(dt.getDay())}, ${dt.getDate()} ${window.i18n.month(dt.getMonth())} ${dt.getFullYear()}`
+      );
+      cell.addEventListener('dblclick', (event) => {
+        if (event.target.closest('button, .week-task')) return;
+        startAddForDate(dateStr);
+      });
+      cell.addEventListener('dragover', (event) => {
+        if (!dragTaskId) return;
+        event.preventDefault();
+        cell.classList.add('drop-target');
+      });
+      cell.addEventListener('dragleave', (event) => {
+        if (event.target === cell) cell.classList.remove('drop-target');
+      });
+      cell.addEventListener('drop', async (event) => {
+        event.preventDefault();
+        cell.classList.remove('drop-target');
+        const id = event.dataTransfer.getData('text/plain') || dragTaskId;
+        if (!id) return;
+        const task = allTasks.find((item) => item.id === id);
+        if (!task || task.date === dateStr) return;
+        const maxOrder = allTasks
+          .filter((item) => item.date === dateStr && Number.isFinite(item.order))
+          .reduce((max, item) => Math.max(max, item.order), -1);
+        await api.updateTask(id, { date: dateStr, order: maxOrder + 1 });
+      });
+
+      const head = document.createElement('button');
+      head.type = 'button';
+      head.className = 'month-day-head';
+      head.textContent = String(dt.getDate());
+      head.title = t('month.openDay');
+      head.setAttribute('aria-label', `${t('month.openDay')}: ${dt.getDate()} ${window.i18n.month(dt.getMonth())}`);
+      head.addEventListener('click', () => openDayFromCalendar(dateStr));
+      cell.appendChild(head);
+
+      const taskWrap = document.createElement('div');
+      taskWrap.className = 'month-cell-tasks';
+      for (const task of tasks.slice(0, maxVisibleTasks)) {
+        const row = buildWeekTask(task);
+        row.classList.add('month-task');
+        taskWrap.appendChild(row);
+      }
+      if (tasks.length > maxVisibleTasks) {
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'month-more';
+        more.textContent = t('month.more', { count: tasks.length - maxVisibleTasks });
+        more.addEventListener('click', (event) => {
+          event.stopPropagation();
+          openDayFromCalendar(dateStr);
+        });
+        taskWrap.appendChild(more);
+      }
+      cell.appendChild(taskWrap);
+
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'month-add';
+      add.textContent = '+';
+      add.title = t('month.addDay');
+      add.setAttribute('aria-label', t('month.addDay'));
+      add.addEventListener('click', (event) => {
+        event.stopPropagation();
+        startAddForDate(dateStr);
+      });
+      cell.appendChild(add);
+
+      gridFrag.appendChild(cell);
+    }
+    monthGrid.replaceChildren(gridFrag);
+    monthEmpty.hidden = monthTaskCount > 0;
+  }
+
   function buildWeekTask(task) {
     const row = document.createElement('div');
     row.className = `${task.done ? 'week-task done' : 'week-task'}${bulkMode && selectedTaskIds.has(task.id) ? ' bulk-selected' : ''}`;
     row.dataset.id = task.id;
+    row.tabIndex = 0;
     row.title = t('week.editHint');
+    row.setAttribute('aria-label', `${task.title}${task.time ? `, ${task.time}` : ''}`);
     window.overdue.applyToElement(row, task, overdueSettings);
     row.draggable = !bulkMode;
     row.addEventListener('mousedown', (event) => {
@@ -1315,11 +1475,28 @@
     row.appendChild(check);
     if (bulkMode) row.insertBefore(buildBulkCheck(task), check);
     row.appendChild(title);
+    row.addEventListener('keydown', (event) => {
+      if (event.target !== row) return;
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        if (!bulkMode) startEdit(task);
+      } else if (event.key === ' ' || event.key === 'Spacebar') {
+        event.preventDefault();
+        check.click();
+      }
+    });
     return row;
   }
 
+  function setView(nextView) {
+    clearSearch();
+    view = nextView;
+    render();
+  }
+
   function navigate(days) {
-    selectedDate = addDays(selectedDate, view === 'week' ? days * 7 : days);
+    if (view === 'month') selectedDate = shiftMonth(selectedDate, days);
+    else selectedDate = addDays(selectedDate, view === 'week' ? days * 7 : days);
     render();
   }
 
@@ -1337,17 +1514,9 @@
     render();
   });
 
-  tabDay.addEventListener('click', () => {
-    clearSearch();
-    view = 'day';
-    render();
-  });
-
-  tabWeek.addEventListener('click', () => {
-    clearSearch();
-    view = 'week';
-    render();
-  });
+  tabDay.addEventListener('click', () => setView('day'));
+  tabWeek.addEventListener('click', () => setView('week'));
+  tabMonth.addEventListener('click', () => setView('month'));
 
   searchInput.addEventListener('input', () => {
     updateSearchTagMenu();
@@ -1685,7 +1854,7 @@
       }
       if (bulkTaskDrag.targetCol) bulkTaskDrag.targetCol.classList.remove('bulk-drop-target');
     }
-    document.querySelectorAll('.week-col.bulk-drop-target').forEach((col) => {
+    document.querySelectorAll('.week-col.bulk-drop-target, .month-cell.bulk-drop-target').forEach((col) => {
       col.classList.remove('bulk-drop-target');
     });
     document.body.classList.remove('bulk-dragging');
@@ -1696,7 +1865,7 @@
   function weekColFromPoint(x, y) {
     const target = document.elementFromPoint(x, y);
     if (!target || typeof target.closest !== 'function') return null;
-    return target.closest('.week-col[data-date]');
+    return target.closest('.week-col[data-date], .month-cell[data-date]');
   }
 
   function startBulkTaskDrag(event, pending) {
@@ -2100,12 +2269,28 @@
     control.addEventListener('change', saveOverdueFromUi);
   });
 
+  const RANGE_THUMB_WIDTH = 14;
+
+  function syncRangeFill(input) {
+    if (!input) return;
+    const min = Number(input.min || 0);
+    const max = Number(input.max || 100);
+    const value = Number(input.value);
+    const ratio = max > min ? Math.min(1, Math.max(0, (value - min) / (max - min))) : 0;
+    const width = input.clientWidth;
+    const fill =
+      width > RANGE_THUMB_WIDTH
+        ? ((RANGE_THUMB_WIDTH / 2 + (width - RANGE_THUMB_WIDTH) * ratio) / width) * 100
+        : ratio * 100;
+    input.style.setProperty('--range-progress', `${fill.toFixed(2)}%`);
+  }
+
   function setOpacityUi(input, valueEl, value) {
     const number = Number(value);
     const opacity = Number.isFinite(number) ? Math.min(100, Math.max(30, Math.round(number))) : 100;
     if (input) {
       input.value = String(opacity);
-      input.style.setProperty('--range-progress', `${opacity}%`);
+      syncRangeFill(input);
       input.setAttribute('aria-valuetext', `${opacity}%`);
     }
     if (valueEl) valueEl.textContent = `${opacity}%`;
@@ -2151,6 +2336,15 @@
         applyAppearanceUi(payload);
       }
     }, 180);
+  }
+
+  if (typeof ResizeObserver !== 'undefined') {
+    const rangeObserver = new ResizeObserver((entries) => {
+      entries.forEach((entry) => syncRangeFill(entry.target));
+    });
+    [widgetOpacity, quickOpacity, soundVolume].forEach((slider) => {
+      if (slider) rangeObserver.observe(slider);
+    });
   }
 
   if (fontFamilyInput) fontFamilyInput.addEventListener('input', scheduleAppearanceSave);
@@ -2300,7 +2494,7 @@
     const volume = Number.isFinite(number) ? Math.min(100, Math.max(0, Math.round(number))) : 80;
     soundVolume.value = String(volume);
     soundVolumeValue.textContent = `${volume}%`;
-    soundVolume.style.setProperty('--range-progress', `${volume}%`);
+    syncRangeFill(soundVolume);
     soundVolume.setAttribute('aria-valuetext', `${volume}%`);
     return volume;
   }
@@ -3052,6 +3246,17 @@
         }
       },
       {
+        id: 'month',
+        label: t('palette.month'),
+        keywords: 'month месяц календарь',
+        run: () => {
+          clearSearch();
+          selectedDate = todayString();
+          view = 'month';
+          render();
+        }
+      },
+      {
         id: 'filter-active',
         label: t('palette.active'),
         keywords: 'active активные фильтр',
@@ -3545,6 +3750,31 @@
   document.addEventListener('keydown', (event) => {
     if (paletteOpen || mcpOpen) return;
     if (isTypingTarget(event.target)) return;
+
+    if (!event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (event.code === 'Digit1') {
+        event.preventDefault();
+        setView('day');
+        return;
+      }
+      if (event.code === 'Digit2') {
+        event.preventDefault();
+        setView('week');
+        return;
+      }
+      if (event.code === 'Digit3') {
+        event.preventDefault();
+        setView('month');
+        return;
+      }
+      if (event.code === 'KeyT') {
+        event.preventDefault();
+        clearSearch();
+        selectedDate = todayString();
+        render();
+        return;
+      }
+    }
 
     if ((event.ctrlKey || event.metaKey) && (event.key === 'f' || event.key === 'F')) {
       event.preventDefault();

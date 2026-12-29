@@ -51,6 +51,15 @@ assert.equal(store.getTask(timed.id).title, 'C2', 'title updated');
 assert.equal(store.getTask(timed.id).time, '23:59', 'time kept on title-only update');
 assert.equal(store.getTask(timed.id).recurrence, 'weekly', 'recurrence kept on title-only update');
 
+const invalid = store.addTask({ title: 'invalid date', date: '2026-02-31', time: '99:99' });
+assert.equal(invalid.date, T, 'invalid calendar date falls back to today instead of rolling over');
+assert.equal(invalid.time, null, 'invalid time is cleared');
+
+const invalidUpdate = store.addTask({ title: 'valid date', date: '2030-01-01', time: '10:00' });
+store.updateTask(invalidUpdate.id, { date: '2026-02-31', time: '25:61' });
+assert.equal(store.getTask(invalidUpdate.id).date, T, 'invalid date update falls back to today');
+assert.equal(store.getTask(invalidUpdate.id).time, null, 'invalid time update is cleared');
+
 const raw = store.getTask(timed.id);
 raw.notifiedFor = 'stamp';
 raw.snoozeUntil = 123;

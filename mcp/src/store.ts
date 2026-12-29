@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import {
   appAlive,
   bridgeRequest,
@@ -8,9 +7,18 @@ import {
   type BridgeReply,
   type TaskRecord
 } from './bridge';
+import {
+  MAX_SNOOZE_MINUTES,
+  todayString,
+  isDateString,
+  isTimeString,
+  sanitizeTags,
+  normalizeNewTask,
+  applyTaskUpdate,
+  applyTaskCompletion
+} from '../../src/task-core';
 
-const RECURRENCES = new Set(['none', 'daily', 'weekly', 'monthly', 'weekdays', 'everyN']);
-const MAX_SNOOZE_MINUTES = 366 * 24 * 60;
+export { todayString, isDateString, isTimeString, sanitizeTags };
 
 function defaultSnoozeMinutes(settings: Record<string, any>): number {
   const presets = settings && Array.isArray(settings.snoozePresets) ? settings.snoozePresets : [];
@@ -41,34 +49,6 @@ export interface CommandResult {
 
 export function pad(value: number): string {
   return String(value).padStart(2, '0');
-}
-
-export function todayString(): string {
-  const dt = new Date();
-  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
-}
-
-export function isDateString(value: unknown): value is string {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
-}
-
-export function isTimeString(value: unknown): value is string {
-  return typeof value === 'string' && /^\d{2}:\d{2}$/.test(value);
-}
-
-function normalizeInterval(value: unknown): number {
-  const number = Number(value);
-  if (!Number.isFinite(number)) return 2;
-  return Math.min(365, Math.max(2, Math.round(number)));
-}
-
-function normalizeRecurrenceDay(value: unknown, date: unknown): number | null {
-  const day = Number(value);
-  if (Number.isFinite(day) && day >= 1 && day <= 31) return Math.round(day);
-  const parts = String(date || '')
-    .split('-')
-    .map(Number);
-  return parts[2] >= 1 && parts[2] <= 31 ? parts[2] : null;
 }
 
 export function sortTasks(tasks: TaskRecord[]): TaskRecord[] {
@@ -123,60 +103,7 @@ export async function listTasks(args: ListArgs = {}): Promise<ListResult> {
   return { source, tasks };
 }
 
-export function sanitizeTags(value: unknown): string[] {
-  const list = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
-  const seen = new Set<string>();
-  const tags: string[] = [];
-  for (const item of list) {
-    const tag = String(item || '')
-      .trim()
-      .slice(0, 24);
-    if (!tag) continue;
-    const key = tag.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    tags.push(tag);
-    if (tags.length >= 5) break;
-  }
-  return tags;
-}
-
-export function normalizeNewTask(input: Record<string, any>): TaskRecord {
-  const title = String(input.title || '')
-    .trim()
-    .slice(0, 140);
-  if (!title) throw new Error('title required');
-  const notify = input.notify !== false;
-  const date = isDateString(input.date) ? input.date : input.date === null ? null : todayString();
-  const recurrence = date && RECURRENCES.has(input.recurrence) ? input.recurrence : 'none';
-  const recurrenceInterval = recurrence === 'everyN' ? normalizeInterval(input.recurrenceInterval) : null;
-  const recurrenceDay = recurrence === 'monthly' ? normalizeRecurrenceDay(input.recurrenceDay, date) : null;
-  return {
-    id: crypto.randomUUID(),
-    title,
-    date,
-    time: date && isTimeString(input.time) ? input.time : null,
-    note: String(input.note || '')
-      .trim()
-      .slice(0, 1000),
-    recurrence,
-    recurrenceInterval,
-    recurrenceDay,
-    notify,
-    important: !!input.important,
-    tags: sanitizeTags(input.tags),
-    order: null,
-    done: false,
-    doneAt: null,
-    archived: false,
-    archivedAt: null,
-    notifiedFor: null,
-    snoozeUntil: null,
-    spawnedId: null,
-    spawnedBy: null,
-    createdAt: new Date().toISOString()
-  };
-}
+export { normalizeNewTask };
 
 export async function addTask(args: Record<string, any> = {}): Promise<CommandResult> {
   const reply = await bridgeRequest('POST', '/tasks', args);
@@ -210,58 +137,6 @@ export async function addTasks(args: { tasks?: unknown[] } = {}): Promise<Comman
   });
 }
 
-function applyUpdate(task: TaskRecord, input: Record<string, any>): void {
-  const title = String(input.title != null ? input.title : task.title)
-    .trim()
-    .slice(0, 140);
-  if (!title) throw new Error('title required');
-  const notify = input.notify !== undefined ? input.notify !== false : task.notify !== false;
-  const dateRaw = input.date !== undefined ? input.date : task.date;
-  const date = dateRaw === null ? null : isDateString(dateRaw) ? dateRaw : todayString();
-  const timeRaw = input.time !== undefined ? input.time : task.time;
-  const time = date && isTimeString(timeRaw) ? timeRaw : null;
-  const recurrence = date
-    ? RECURRENCES.has(input.recurrence)
-      ? input.recurrence
-      : RECURRENCES.has(task.recurrence)
-        ? task.recurrence
-        : 'none'
-    : 'none';
-  const intervalSource = input.recurrenceInterval !== undefined ? input.recurrenceInterval : task.recurrenceInterval;
-  const recurrenceInterval = recurrence === 'everyN' ? normalizeInterval(intervalSource) : null;
-  const recurrenceDay =
-    recurrence === 'monthly'
-      ? normalizeRecurrenceDay(
-          input.recurrenceDay !== undefined ? input.recurrenceDay : date !== task.date ? date : task.recurrenceDay,
-          date
-        )
-      : null;
-  const scheduleChanged =
-    date !== task.date ||
-    time !== task.time ||
-    recurrence !== task.recurrence ||
-    recurrenceInterval !== (task.recurrenceInterval || null) ||
-    recurrenceDay !== (task.recurrenceDay || null) ||
-    notify !== (task.notify !== false);
-  task.title = title;
-  task.date = date;
-  task.time = time;
-  task.recurrence = recurrence;
-  task.recurrenceInterval = recurrenceInterval;
-  task.recurrenceDay = recurrenceDay;
-  task.notify = notify;
-  if (input.important !== undefined) task.important = !!input.important;
-  if (input.tags !== undefined) task.tags = sanitizeTags(input.tags);
-  if (input.note !== undefined)
-    task.note = String(input.note || '')
-      .trim()
-      .slice(0, 1000);
-  if (scheduleChanged) {
-    task.notifiedFor = null;
-    task.snoozeUntil = null;
-  }
-}
-
 export async function updateTask(args: Record<string, any> = {}): Promise<CommandResult> {
   const id = String(args.id || '');
   if (!id) throw new Error('id required');
@@ -279,10 +154,9 @@ export async function updateTask(args: Record<string, any> = {}): Promise<Comman
     const fields: Record<string, any> = { ...patch };
     const wantsDone = fields.done !== undefined;
     delete fields.done;
-    applyUpdate(task, fields);
+    applyTaskUpdate(task, fields);
     if (wantsDone) {
-      task.done = !!patch.done;
-      task.doneAt = task.done ? new Date().toISOString() : null;
+      applyTaskCompletion(data.tasks, task, !!patch.done);
     }
     writeStore(data);
     return { source: 'file', task };

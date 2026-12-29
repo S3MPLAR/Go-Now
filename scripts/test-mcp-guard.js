@@ -121,6 +121,12 @@ function cleanup() {
     const completed = await call('complete_task', { id: fallbackId });
     assert.equal(completed.isError, false, 'complete_task works in file mode');
     assert.equal(completed.parsed.task.done, true, 'complete_task marks done');
+    const afterComplete = JSON.parse(fs.readFileSync(storeFile, 'utf8'));
+    const spawned = afterComplete.tasks.find((task) => task.spawnedBy === fallbackId);
+    assert(spawned, 'completing a recurring task in file mode creates the next occurrence');
+    assert.equal(spawned.done, false, 'spawned occurrence is open');
+    assert.equal(spawned.recurrence, 'everyN', 'spawned occurrence keeps recurrence');
+    assert.equal(spawned.recurrenceInterval, 3, 'spawned occurrence keeps interval');
     const defaultSnoozed = await call('snooze_task', { id: fallbackId });
     assert.equal(defaultSnoozed.isError, false, 'snooze_task without minutes works in file mode');
     const defaultDelay = defaultSnoozed.parsed.task.snoozeUntil - Date.now();

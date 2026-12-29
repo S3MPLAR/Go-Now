@@ -18,9 +18,11 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
   checkboxes with strikethrough, quick add, drag by the header, resize from the
   bottom-right corner (position and size are saved), double-click the header or a
   task to open the planner.
-- **Planner window** — day and week views, date navigation, tasks with date,
+- **Planner window** — day, week and month views, date navigation, tasks with date,
   time, repeat and note, deletion. Full-screen / restore-window button. Double-click
-  a task in the week view to edit it; the list scrolls when there are many tasks.
+  a task in the week or month view to edit it; the list scrolls when there are many
+  tasks. In the month view tasks can be dragged between days, double-clicking an empty
+  day opens the form with that date filled in, and clicking the day number opens the day.
 - **Growing note field** — the note input expands as you type so the whole text
   is visible (up to 1000 characters).
 - **Task editing** — the pencil button on a task (planner and widget) opens the
@@ -47,7 +49,7 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
   tasks can be archived with one button, restored, or deleted forever;
   auto-archiving is configurable for 30 or 90 days.
 - **Command palette** — `Ctrl+K` (or `Cmd+K`): fuzzy command search, arrow keys
-  and Enter; new task, search, day/week, archive, statistics, settings, MCP,
+  and Enter; new task, search, day/week/month, archive, statistics, settings, MCP,
   export/import, data folder, themes and languages.
 - **Important, tags and order** — the "!" flag lifts a task in the list; up to five
   tags per task, clicking a tag applies a filter; drag to reorder within a day,
@@ -110,6 +112,8 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
 | `Alt+Shift+Q`    | Open/hide the planner (default, configurable)   |
 | `N` or `Ctrl+N`  | New task                                        |
 | `/` or `Ctrl+F`  | Search                                          |
+| `1` / `2` / `3`  | Day / week / month                              |
+| `T`              | Go to today                                     |
 | `↑` / `↓`        | Move between tasks                              |
 | `Space`          | Complete / restore                              |
 | `Enter`          | Edit task                                       |

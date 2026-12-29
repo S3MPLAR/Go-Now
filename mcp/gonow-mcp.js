@@ -6,6 +6,13 @@ var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __commonJS = (cb, mod) => function __require() {
+  try {
+    return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  } catch (e) {
+    throw mod = 0, e;
+  }
+};
 var __export = (target, all) => {
   for (var name in all)
     __defProp(target, name, { get: all[name], enumerable: true });
@@ -26,6 +33,336 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
   mod
 ));
+
+// src/store-lock.js
+var require_store_lock = __commonJS({
+  "src/store-lock.js"(exports2, module2) {
+    var fs2 = require("node:fs");
+    var path2 = require("node:path");
+    function sleepSync(ms) {
+      try {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+      } catch {
+      }
+    }
+    function isOwnerAlive(lockPath) {
+      try {
+        const raw = fs2.readFileSync(lockPath, "utf8");
+        const info = JSON.parse(raw);
+        if (Number.isInteger(info.pid) && info.pid > 0) {
+          try {
+            process.kill(info.pid, 0);
+            return true;
+          } catch (err) {
+            return err && err.code === "EPERM";
+          }
+        }
+      } catch {
+      }
+      try {
+        const stat = fs2.statSync(lockPath);
+        return Date.now() - stat.mtimeMs < 1e4;
+      } catch {
+        return false;
+      }
+    }
+    function acquireStoreLock2(dir, timeoutMs = 2e3) {
+      const lockPath = path2.join(dir, "store.lock");
+      const deadline = Date.now() + Math.max(0, timeoutMs);
+      let staleAttempts = 0;
+      for (; ; ) {
+        try {
+          const fd = fs2.openSync(lockPath, "wx");
+          try {
+            fs2.writeSync(fd, JSON.stringify({ pid: process.pid, at: (/* @__PURE__ */ new Date()).toISOString() }));
+          } finally {
+            fs2.closeSync(fd);
+          }
+          return lockPath;
+        } catch (err) {
+          if (!err || err.code !== "EEXIST") return null;
+        }
+        if (!isOwnerAlive(lockPath)) {
+          staleAttempts += 1;
+          if (staleAttempts > 3) return null;
+          try {
+            fs2.unlinkSync(lockPath);
+          } catch {
+          }
+          continue;
+        }
+        staleAttempts = 0;
+        if (Date.now() >= deadline) return null;
+        sleepSync(50);
+      }
+    }
+    function releaseStoreLock2(lockPath) {
+      if (!lockPath) return;
+      try {
+        fs2.unlinkSync(lockPath);
+      } catch {
+      }
+    }
+    function withStoreLock2(dir, fn, options = {}) {
+      const timeoutMs = options.timeoutMs != null ? options.timeoutMs : 1500;
+      const lock = acquireStoreLock2(dir, timeoutMs);
+      if (!lock) throw new Error("Go, Now! data is busy; try again");
+      try {
+        return fn();
+      } finally {
+        releaseStoreLock2(lock);
+      }
+    }
+    module2.exports = { acquireStoreLock: acquireStoreLock2, releaseStoreLock: releaseStoreLock2, withStoreLock: withStoreLock2 };
+  }
+});
+
+// src/task-core.js
+var require_task_core = __commonJS({
+  "src/task-core.js"(exports2, module2) {
+    var crypto3 = require("node:crypto");
+    var DEFAULT_REMINDER_TIME = "09:00";
+    var RECURRENCES = /* @__PURE__ */ new Set(["none", "daily", "weekly", "monthly", "weekdays", "everyN"]);
+    var MAX_TAGS = 5;
+    var MAX_TAG_LENGTH = 24;
+    var MAX_SNOOZE_MINUTES2 = 366 * 24 * 60;
+    function pad(value) {
+      return String(value).padStart(2, "0");
+    }
+    function toDateString(dt) {
+      const y = dt.getFullYear();
+      const m = pad(dt.getMonth() + 1);
+      const d = pad(dt.getDate());
+      return `${y}-${m}-${d}`;
+    }
+    function todayString2(now = /* @__PURE__ */ new Date()) {
+      return toDateString(now);
+    }
+    function isDateString2(value) {
+      if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+      const [y, m, d] = value.split("-").map(Number);
+      if (y < 1e3 || y > 9999 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+    }
+    function isTimeString2(value) {
+      if (typeof value !== "string" || !/^\d{2}:\d{2}$/.test(value)) return false;
+      const [hh, mm] = value.split(":").map(Number);
+      return hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59;
+    }
+    function normalizeInterval(value) {
+      const number4 = Number(value);
+      if (!Number.isFinite(number4)) return 2;
+      return Math.min(365, Math.max(2, Math.round(number4)));
+    }
+    function normalizeRecurrenceDay(value, date4) {
+      const day = Number(value);
+      if (Number.isFinite(day) && day >= 1 && day <= 31) return Math.round(day);
+      const parts = String(date4 || "").split("-").map(Number);
+      return parts[2] >= 1 && parts[2] <= 31 ? parts[2] : null;
+    }
+    function addDays(dateStr, days) {
+      const [y, m, d] = dateStr.split("-").map(Number);
+      const dt = new Date(y, m - 1, d, 12, 0, 0, 0);
+      dt.setDate(dt.getDate() + days);
+      return toDateString(dt);
+    }
+    function addMonths(dateStr, months, anchorDay) {
+      const [y, m, d] = dateStr.split("-").map(Number);
+      const day = anchorDay || d;
+      const base = new Date(y, m - 1 + months, 1, 12, 0, 0, 0);
+      const lastDay = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
+      base.setDate(Math.min(day, lastDay));
+      return toDateString(base);
+    }
+    function nextWeekday(dateStr) {
+      let next = addDays(dateStr, 1);
+      for (let i = 0; i < 7; i += 1) {
+        const [y, m, d] = next.split("-").map(Number);
+        const day = new Date(y, m - 1, d, 12, 0, 0, 0).getDay();
+        if (day !== 0 && day !== 6) return next;
+        next = addDays(next, 1);
+      }
+      return next;
+    }
+    function nextRecurrenceDate(dateStr, recurrence2, interval, anchorDay) {
+      if (recurrence2 === "weekly") return addDays(dateStr, 7);
+      if (recurrence2 === "monthly") return addMonths(dateStr, 1, anchorDay);
+      if (recurrence2 === "weekdays") return nextWeekday(dateStr);
+      if (recurrence2 === "everyN") return addDays(dateStr, normalizeInterval(interval));
+      return addDays(dateStr, 1);
+    }
+    function sanitizeTags2(value) {
+      const list = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [];
+      const seen = /* @__PURE__ */ new Set();
+      const tags = [];
+      for (const item of list) {
+        const tag = String(item || "").trim().slice(0, MAX_TAG_LENGTH);
+        if (!tag) continue;
+        const key = tag.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        tags.push(tag);
+        if (tags.length >= MAX_TAGS) break;
+      }
+      return tags;
+    }
+    function normalizeNewTask2(input, options = {}) {
+      const source = input && typeof input === "object" ? input : {};
+      const now = options.now || /* @__PURE__ */ new Date();
+      const idFactory = options.idFactory || (() => crypto3.randomUUID());
+      const title = String(source.title || "").trim().slice(0, 140);
+      if (!title) throw new Error("title required");
+      const notify = source.notify !== false;
+      const date4 = isDateString2(source.date) ? source.date : source.date === null ? null : todayString2(now);
+      const recurrence2 = date4 && RECURRENCES.has(source.recurrence) ? source.recurrence : "none";
+      const recurrenceInterval = recurrence2 === "everyN" ? normalizeInterval(source.recurrenceInterval) : null;
+      const recurrenceDay = recurrence2 === "monthly" ? normalizeRecurrenceDay(source.recurrenceDay, date4) : null;
+      return {
+        id: idFactory(),
+        title,
+        date: date4,
+        time: date4 && isTimeString2(source.time) ? source.time : null,
+        note: String(source.note || "").trim().slice(0, 1e3),
+        recurrence: recurrence2,
+        recurrenceInterval,
+        recurrenceDay,
+        notify,
+        important: !!source.important,
+        tags: sanitizeTags2(source.tags),
+        order: Number.isFinite(source.order) ? source.order : null,
+        done: false,
+        doneAt: null,
+        archived: false,
+        archivedAt: null,
+        notifiedFor: null,
+        snoozeUntil: null,
+        spawnedId: null,
+        spawnedBy: null,
+        createdAt: now.toISOString()
+      };
+    }
+    function applyTaskUpdate2(task, input, options = {}) {
+      const source = input && typeof input === "object" ? input : {};
+      const now = options.now || /* @__PURE__ */ new Date();
+      const title = String(source.title != null ? source.title : task.title).trim().slice(0, 140);
+      if (!title) throw new Error("title required");
+      const notify = source.notify !== void 0 ? source.notify !== false : task.notify !== false;
+      const dateRaw = source.date !== void 0 ? source.date : task.date;
+      const date4 = dateRaw === null ? null : isDateString2(dateRaw) ? dateRaw : todayString2(now);
+      const timeRaw = source.time !== void 0 ? source.time : task.time;
+      const time3 = date4 && isTimeString2(timeRaw) ? timeRaw : null;
+      const recurrence2 = date4 ? RECURRENCES.has(source.recurrence) ? source.recurrence : RECURRENCES.has(task.recurrence) ? task.recurrence : "none" : "none";
+      const intervalSource = source.recurrenceInterval !== void 0 ? source.recurrenceInterval : task.recurrenceInterval;
+      const recurrenceInterval = recurrence2 === "everyN" ? normalizeInterval(intervalSource) : null;
+      const recurrenceDay = recurrence2 === "monthly" ? normalizeRecurrenceDay(
+        source.recurrenceDay !== void 0 ? source.recurrenceDay : date4 !== task.date ? date4 : task.recurrenceDay,
+        date4
+      ) : null;
+      const scheduleChanged = date4 !== task.date || time3 !== task.time || recurrence2 !== task.recurrence || recurrenceInterval !== (task.recurrenceInterval || null) || recurrenceDay !== (task.recurrenceDay || null) || notify !== (task.notify !== false);
+      task.title = title;
+      task.date = date4;
+      task.time = time3;
+      task.recurrence = recurrence2;
+      task.recurrenceInterval = recurrenceInterval;
+      task.recurrenceDay = recurrenceDay;
+      task.notify = notify;
+      if (source.important !== void 0) task.important = !!source.important;
+      if (source.tags !== void 0) task.tags = sanitizeTags2(source.tags);
+      if (source.order !== void 0) task.order = Number.isFinite(source.order) ? source.order : null;
+      if (source.note !== void 0) {
+        task.note = String(source.note || "").trim().slice(0, 1e3);
+      }
+      if (scheduleChanged) {
+        task.notifiedFor = null;
+        task.snoozeUntil = null;
+      }
+      return { scheduleChanged, tagsChanged: source.tags !== void 0 };
+    }
+    function buildNextOccurrence(task, options = {}) {
+      if (!task || !isDateString2(task.date)) return null;
+      const recurrence2 = RECURRENCES.has(task.recurrence) ? task.recurrence : "none";
+      if (recurrence2 === "none") return null;
+      const now = options.now || /* @__PURE__ */ new Date();
+      const today = options.today || todayString2(now);
+      const idFactory = options.idFactory || (() => crypto3.randomUUID());
+      let nextDate = nextRecurrenceDate(task.date, recurrence2, task.recurrenceInterval, task.recurrenceDay);
+      let guard = 0;
+      while (nextDate < today && guard < 500) {
+        nextDate = nextRecurrenceDate(nextDate, recurrence2, task.recurrenceInterval, task.recurrenceDay);
+        guard += 1;
+      }
+      return {
+        ...task,
+        id: idFactory(),
+        date: nextDate,
+        recurrence: recurrence2,
+        recurrenceInterval: recurrence2 === "everyN" ? normalizeInterval(task.recurrenceInterval) : null,
+        recurrenceDay: recurrence2 === "monthly" ? normalizeRecurrenceDay(task.recurrenceDay, nextDate) : null,
+        done: false,
+        doneAt: null,
+        archived: false,
+        archivedAt: null,
+        notifiedFor: null,
+        snoozeUntil: null,
+        spawnedId: null,
+        spawnedBy: task.id,
+        createdAt: now.toISOString()
+      };
+    }
+    function applyTaskCompletion2(tasks, task, done, options = {}) {
+      const list = Array.isArray(tasks) ? tasks : [];
+      const want = !!done;
+      if (!task) return { changed: false, task: null, spawned: null, discarded: null };
+      if (task.done === want) return { changed: false, task, spawned: null, discarded: null };
+      task.done = want;
+      task.doneAt = want ? (options.now || /* @__PURE__ */ new Date()).toISOString() : null;
+      let spawned = null;
+      let discarded = null;
+      if (want && task.recurrence !== "none" && !task.spawnedId) {
+        const next = buildNextOccurrence(task, options);
+        if (next) {
+          list.push(next);
+          task.spawnedId = next.id;
+          next.spawnedBy = task.id;
+          spawned = next;
+        }
+      }
+      if (!want && task.spawnedId) {
+        const index = list.findIndex((item) => item.id === task.spawnedId);
+        if (index !== -1) {
+          const child = list[index];
+          if (child && !child.done) {
+            list.splice(index, 1);
+            discarded = child;
+          }
+        }
+        task.spawnedId = null;
+      }
+      return { changed: true, task, spawned, discarded };
+    }
+    module2.exports = {
+      DEFAULT_REMINDER_TIME,
+      RECURRENCES,
+      MAX_TAGS,
+      MAX_TAG_LENGTH,
+      MAX_SNOOZE_MINUTES: MAX_SNOOZE_MINUTES2,
+      pad,
+      toDateString,
+      todayString: todayString2,
+      isDateString: isDateString2,
+      isTimeString: isTimeString2,
+      normalizeInterval,
+      normalizeRecurrenceDay,
+      nextRecurrenceDate,
+      buildNextOccurrence,
+      sanitizeTags: sanitizeTags2,
+      normalizeNewTask: normalizeNewTask2,
+      applyTaskUpdate: applyTaskUpdate2,
+      applyTaskCompletion: applyTaskCompletion2
+    };
+  }
+});
 
 // node_modules/@modelcontextprotocol/server/dist/chunk-vYduTEsO.mjs
 var __create2 = Object.create;
@@ -22255,15 +22592,13 @@ function toError(value) {
   return value instanceof Error ? value : new Error(String(value));
 }
 
-// mcp/src/store.ts
-var import_node_crypto2 = __toESM(require("node:crypto"));
-
 // mcp/src/bridge.ts
 var import_node_fs = __toESM(require("node:fs"));
 var import_node_net = __toESM(require("node:net"));
 var import_node_os = __toESM(require("node:os"));
 var import_node_path = __toESM(require("node:path"));
 var import_node_crypto = __toESM(require("node:crypto"));
+var import_store_lock = __toESM(require_store_lock());
 var bridgeCache = null;
 function appDataDir() {
   if (process.env.GONOW_USER_DATA) return import_node_path.default.resolve(process.env.GONOW_USER_DATA);
@@ -22396,85 +22731,23 @@ function writeStore(data) {
   }
   import_node_fs.default.renameSync(tmp, target);
 }
-function sleepSync(ms) {
-  try {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-  } catch {
-  }
-}
-function acquireStoreLock(timeoutMs = 1500) {
-  const lockPath = import_node_path.default.join(appDataDir(), "store.lock");
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    try {
-      const fd = import_node_fs.default.openSync(lockPath, "wx");
-      import_node_fs.default.writeSync(fd, JSON.stringify({ pid: process.pid, at: (/* @__PURE__ */ new Date()).toISOString() }));
-      import_node_fs.default.closeSync(fd);
-      return lockPath;
-    } catch (err) {
-      if (err.code !== "EEXIST") return null;
-      try {
-        const stat = import_node_fs.default.statSync(lockPath);
-        if (Date.now() - stat.mtimeMs > 1e4) {
-          import_node_fs.default.unlinkSync(lockPath);
-          continue;
-        }
-      } catch {
-        continue;
-      }
-      sleepSync(50);
-    }
-  }
-  return null;
-}
-function releaseStoreLock(lockPath) {
-  if (!lockPath) return;
-  try {
-    import_node_fs.default.unlinkSync(lockPath);
-  } catch {
-  }
-}
 function withStoreLock(fn) {
   ensureFileFallback();
-  const lock = acquireStoreLock();
+  const lock = (0, import_store_lock.acquireStoreLock)(appDataDir(), 1500);
+  if (!lock) throw new Error("Go, Now! data is busy; try again");
   try {
     return fn();
   } finally {
-    releaseStoreLock(lock);
+    (0, import_store_lock.releaseStoreLock)(lock);
   }
 }
 
 // mcp/src/store.ts
-var RECURRENCES = /* @__PURE__ */ new Set(["none", "daily", "weekly", "monthly", "weekdays", "everyN"]);
-var MAX_SNOOZE_MINUTES = 366 * 24 * 60;
+var import_task_core = __toESM(require_task_core());
 function defaultSnoozeMinutes(settings) {
   const presets = settings && Array.isArray(settings.snoozePresets) ? settings.snoozePresets : [];
   const first = Number(presets[0]);
-  return Number.isFinite(first) ? Math.min(MAX_SNOOZE_MINUTES, Math.max(1, Math.round(first))) : 10;
-}
-function pad(value) {
-  return String(value).padStart(2, "0");
-}
-function todayString() {
-  const dt = /* @__PURE__ */ new Date();
-  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
-}
-function isDateString(value) {
-  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
-}
-function isTimeString(value) {
-  return typeof value === "string" && /^\d{2}:\d{2}$/.test(value);
-}
-function normalizeInterval(value) {
-  const number4 = Number(value);
-  if (!Number.isFinite(number4)) return 2;
-  return Math.min(365, Math.max(2, Math.round(number4)));
-}
-function normalizeRecurrenceDay(value, date4) {
-  const day = Number(value);
-  if (Number.isFinite(day) && day >= 1 && day <= 31) return Math.round(day);
-  const parts = String(date4 || "").split("-").map(Number);
-  return parts[2] >= 1 && parts[2] <= 31 ? parts[2] : null;
+  return Number.isFinite(first) ? Math.min(import_task_core.MAX_SNOOZE_MINUTES, Math.max(1, Math.round(first))) : 10;
 }
 function sortTasks(tasks) {
   return [...tasks].sort((a, b) => {
@@ -22495,9 +22768,9 @@ function bridgeMessage(reply, fallback) {
   return reply.body && typeof reply.body.error === "string" ? reply.body.error : fallback;
 }
 async function listTasks(args = {}) {
-  const date4 = isDateString(args.date) ? args.date : null;
-  const from = isDateString(args.from) ? args.from : null;
-  const to = isDateString(args.to) ? args.to : null;
+  const date4 = (0, import_task_core.isDateString)(args.date) ? args.date : null;
+  const from = (0, import_task_core.isDateString)(args.from) ? args.from : null;
+  const to = (0, import_task_core.isDateString)(args.to) ? args.to : null;
   const search = typeof args.search === "string" ? args.search.trim().toLowerCase() : "";
   const includeDone = args.include_done !== false;
   const includeArchived = args.include_archived === true;
@@ -22527,53 +22800,6 @@ ${(task.tags || []).join(" ")}`.toLowerCase().includes(search)
   if (!includeDone) tasks = tasks.filter((task) => !task.done);
   return { source, tasks };
 }
-function sanitizeTags(value) {
-  const list = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [];
-  const seen = /* @__PURE__ */ new Set();
-  const tags = [];
-  for (const item of list) {
-    const tag = String(item || "").trim().slice(0, 24);
-    if (!tag) continue;
-    const key = tag.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    tags.push(tag);
-    if (tags.length >= 5) break;
-  }
-  return tags;
-}
-function normalizeNewTask(input) {
-  const title = String(input.title || "").trim().slice(0, 140);
-  if (!title) throw new Error("title required");
-  const notify = input.notify !== false;
-  const date4 = isDateString(input.date) ? input.date : input.date === null ? null : todayString();
-  const recurrence2 = date4 && RECURRENCES.has(input.recurrence) ? input.recurrence : "none";
-  const recurrenceInterval = recurrence2 === "everyN" ? normalizeInterval(input.recurrenceInterval) : null;
-  const recurrenceDay = recurrence2 === "monthly" ? normalizeRecurrenceDay(input.recurrenceDay, date4) : null;
-  return {
-    id: import_node_crypto2.default.randomUUID(),
-    title,
-    date: date4,
-    time: date4 && isTimeString(input.time) ? input.time : null,
-    note: String(input.note || "").trim().slice(0, 1e3),
-    recurrence: recurrence2,
-    recurrenceInterval,
-    recurrenceDay,
-    notify,
-    important: !!input.important,
-    tags: sanitizeTags(input.tags),
-    order: null,
-    done: false,
-    doneAt: null,
-    archived: false,
-    archivedAt: null,
-    notifiedFor: null,
-    snoozeUntil: null,
-    spawnedId: null,
-    spawnedBy: null,
-    createdAt: (/* @__PURE__ */ new Date()).toISOString()
-  };
-}
 async function addTask(args = {}) {
   const reply = await bridgeRequest("POST", "/tasks", args);
   if (!reply.offline) {
@@ -22582,7 +22808,7 @@ async function addTask(args = {}) {
   }
   return withStoreLock(() => {
     const data = readStore();
-    const task = normalizeNewTask(args);
+    const task = (0, import_task_core.normalizeNewTask)(args);
     data.tasks.push(task);
     writeStore(data);
     return { source: "file", task };
@@ -22598,43 +22824,11 @@ async function addTasks(args = {}) {
   }
   return withStoreLock(() => {
     const data = readStore();
-    const tasks = items.map((item) => normalizeNewTask(item && typeof item === "object" ? item : {}));
+    const tasks = items.map((item) => (0, import_task_core.normalizeNewTask)(item && typeof item === "object" ? item : {}));
     data.tasks.push(...tasks);
     writeStore(data);
     return { source: "file", tasks };
   });
-}
-function applyUpdate(task, input) {
-  const title = String(input.title != null ? input.title : task.title).trim().slice(0, 140);
-  if (!title) throw new Error("title required");
-  const notify = input.notify !== void 0 ? input.notify !== false : task.notify !== false;
-  const dateRaw = input.date !== void 0 ? input.date : task.date;
-  const date4 = dateRaw === null ? null : isDateString(dateRaw) ? dateRaw : todayString();
-  const timeRaw = input.time !== void 0 ? input.time : task.time;
-  const time3 = date4 && isTimeString(timeRaw) ? timeRaw : null;
-  const recurrence2 = date4 ? RECURRENCES.has(input.recurrence) ? input.recurrence : RECURRENCES.has(task.recurrence) ? task.recurrence : "none" : "none";
-  const intervalSource = input.recurrenceInterval !== void 0 ? input.recurrenceInterval : task.recurrenceInterval;
-  const recurrenceInterval = recurrence2 === "everyN" ? normalizeInterval(intervalSource) : null;
-  const recurrenceDay = recurrence2 === "monthly" ? normalizeRecurrenceDay(
-    input.recurrenceDay !== void 0 ? input.recurrenceDay : date4 !== task.date ? date4 : task.recurrenceDay,
-    date4
-  ) : null;
-  const scheduleChanged = date4 !== task.date || time3 !== task.time || recurrence2 !== task.recurrence || recurrenceInterval !== (task.recurrenceInterval || null) || recurrenceDay !== (task.recurrenceDay || null) || notify !== (task.notify !== false);
-  task.title = title;
-  task.date = date4;
-  task.time = time3;
-  task.recurrence = recurrence2;
-  task.recurrenceInterval = recurrenceInterval;
-  task.recurrenceDay = recurrenceDay;
-  task.notify = notify;
-  if (input.important !== void 0) task.important = !!input.important;
-  if (input.tags !== void 0) task.tags = sanitizeTags(input.tags);
-  if (input.note !== void 0)
-    task.note = String(input.note || "").trim().slice(0, 1e3);
-  if (scheduleChanged) {
-    task.notifiedFor = null;
-    task.snoozeUntil = null;
-  }
 }
 async function updateTask(args = {}) {
   const id = String(args.id || "");
@@ -22653,10 +22847,9 @@ async function updateTask(args = {}) {
     const fields = { ...patch };
     const wantsDone = fields.done !== void 0;
     delete fields.done;
-    applyUpdate(task, fields);
+    (0, import_task_core.applyTaskUpdate)(task, fields);
     if (wantsDone) {
-      task.done = !!patch.done;
-      task.doneAt = task.done ? (/* @__PURE__ */ new Date()).toISOString() : null;
+      (0, import_task_core.applyTaskCompletion)(data.tasks, task, !!patch.done);
     }
     writeStore(data);
     return { source: "file", task };
@@ -22684,7 +22877,7 @@ async function snoozeTask(args = {}) {
   if (!id) throw new Error("id required");
   const provided = args.minutes !== void 0 && args.minutes !== null;
   const number4 = Number(args.minutes);
-  const minutes = provided && Number.isFinite(number4) ? Math.min(MAX_SNOOZE_MINUTES, Math.max(1, Math.round(number4))) : null;
+  const minutes = provided && Number.isFinite(number4) ? Math.min(import_task_core.MAX_SNOOZE_MINUTES, Math.max(1, Math.round(number4))) : null;
   const reply = await bridgeRequest(
     "POST",
     `/tasks/${encodeURIComponent(id)}/snooze`,
@@ -22747,7 +22940,7 @@ async function unarchiveTask(args = {}) {
 }
 async function getStats() {
   const { source, tasks } = await listTasks({ include_archived: true });
-  const today = todayString();
+  const today = (0, import_task_core.todayString)();
   const weekStart = /* @__PURE__ */ new Date();
   weekStart.setHours(0, 0, 0, 0);
   weekStart.setDate(weekStart.getDate() - 6);

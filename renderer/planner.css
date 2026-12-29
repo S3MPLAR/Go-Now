@@ -1,4 +1,4 @@
-body {
+﻿body {
   background: var(--bg);
   display: flex;
   flex-direction: column;
@@ -1474,7 +1474,7 @@ body.bulk-dragging * {
 .opacity-row input[type='range']::-webkit-slider-runnable-track {
   box-sizing: border-box;
   width: 100%;
-  height: 14px;
+  height: 16px;
   border: 2px solid var(--line);
   border-radius: 0;
   background: linear-gradient(to right, var(--pink) 0 var(--range-progress), var(--panel) var(--range-progress) 100%);
@@ -1485,13 +1485,13 @@ body.bulk-dragging * {
 .opacity-row input[type='range']::-webkit-slider-thumb {
   -webkit-appearance: none;
   box-sizing: border-box;
-  width: 16px;
-  height: 22px;
-  margin-top: -4px;
+  width: 14px;
+  height: 16px;
+  margin-top: 0;
   border: 2px solid var(--line);
   border-radius: 0;
-  background: var(--panel);
-  box-shadow: 2px 2px 0 var(--shadow);
+  background: var(--pink-deep);
+  box-shadow: none;
 }
 
 #soundVolume:focus-visible::-webkit-slider-thumb,
@@ -1503,7 +1503,7 @@ body.bulk-dragging * {
 #soundVolume::-moz-range-track,
 .opacity-row input[type='range']::-moz-range-track {
   box-sizing: border-box;
-  height: 14px;
+  height: 16px;
   border: 2px solid var(--line);
   background: var(--panel);
   box-shadow: 2px 2px 0 var(--shadow);
@@ -1511,19 +1511,19 @@ body.bulk-dragging * {
 
 #soundVolume::-moz-range-progress,
 .opacity-row input[type='range']::-moz-range-progress {
-  height: 10px;
+  height: 12px;
   background: var(--pink);
 }
 
 #soundVolume::-moz-range-thumb,
 .opacity-row input[type='range']::-moz-range-thumb {
   box-sizing: border-box;
-  width: 16px;
-  height: 22px;
+  width: 14px;
+  height: 16px;
   border: 2px solid var(--line);
   border-radius: 0;
-  background: var(--panel);
-  box-shadow: 2px 2px 0 var(--shadow);
+  background: var(--pink-deep);
+  box-shadow: none;
 }
 
 .sound-volume-value {
@@ -2341,4 +2341,193 @@ body.bulk-dragging * {
 
 .repeat-btn.open::after {
   transform: translateY(-50%) rotate(180deg);
+}
+
+.month-view {
+  padding: 8px;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.month-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.month-weekday {
+  padding: 4px 2px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: var(--ink-soft);
+  background: var(--peach);
+  border: 2px solid var(--line);
+}
+
+.month-empty {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 4px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.month-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: repeat(6, minmax(72px, 1fr));
+  gap: 4px;
+  padding-right: 2px;
+}
+
+.month-cell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 3px;
+  background: var(--panel);
+  border: 2px solid var(--line);
+  overflow: hidden;
+}
+
+.month-cell.outside {
+  background: var(--bg);
+  opacity: 0.55;
+}
+
+.month-cell.today {
+  outline: 3px solid var(--pink);
+  outline-offset: -5px;
+}
+
+.month-cell.drop-target,
+.month-cell.bulk-drop-target {
+  outline: 3px dashed var(--rose);
+  outline-offset: -5px;
+  background: var(--peach);
+}
+
+.month-day-head {
+  align-self: flex-start;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 4px;
+  border: 2px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.month-day-head:hover,
+.month-day-head:focus-visible {
+  border-color: var(--line);
+  background: var(--pink);
+  color: var(--on-accent);
+}
+
+.month-cell.today .month-day-head {
+  background: var(--pink);
+  border-color: var(--line);
+  color: var(--on-accent);
+}
+
+.month-cell-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.month-cell .week-task {
+  padding: 2px 3px;
+  font-size: 10px;
+  line-height: 1.15;
+  box-shadow: 1px 1px 0 var(--shadow);
+}
+
+.month-cell .week-task .checkbox {
+  width: 13px;
+  height: 13px;
+  min-width: 13px;
+  box-shadow: 1px 1px 0 var(--shadow);
+  font-size: 8px;
+}
+
+.month-cell .week-task .checkbox.checked::after {
+  width: 9px;
+  height: 9px;
+  -webkit-mask-size: 9px 9px;
+  mask-size: 9px 9px;
+}
+
+.month-more {
+  align-self: flex-start;
+  border: 0;
+  background: transparent;
+  color: var(--rose-dark);
+  font-family: var(--font-display);
+  font-size: 10px;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.month-more:hover,
+.month-more:focus-visible {
+  text-decoration: underline;
+  outline: none;
+}
+
+.month-add {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-display);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.month-cell:hover .month-add,
+.month-cell:focus-within .month-add,
+.month-add:focus-visible {
+  opacity: 1;
+}
+
+.month-add:hover,
+.month-add:focus-visible {
+  border-color: var(--line);
+  background: var(--pink);
+  color: var(--on-accent);
+  outline: none;
+}
+
+@media (max-width: 900px) {
+  .month-grid {
+    grid-template-rows: repeat(6, minmax(64px, 1fr));
+  }
+
+  .month-cell .week-task {
+    font-size: 9px;
+  }
 }

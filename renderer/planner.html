@@ -49,9 +49,37 @@
           <button id="btnToday" class="pixel-btn small" data-i18n="nav.today">СЕГОДНЯ</button>
           <button id="btnNext" class="pixel-btn ghost small" data-i18n-title="nav.next">&raquo;</button>
           <h2 id="rangeLabel" class="range-label"></h2>
-          <div class="views">
-            <button id="tabDay" class="view-tab active" data-i18n="views.day">ДЕНЬ</button>
-            <button id="tabWeek" class="view-tab" data-i18n="views.week">НЕДЕЛЯ</button>
+          <div class="views" role="tablist" aria-label="Вид">
+            <button
+              id="tabDay"
+              class="view-tab active"
+              role="tab"
+              aria-selected="true"
+              data-view="day"
+              data-i18n="views.day"
+            >
+              ДЕНЬ
+            </button>
+            <button
+              id="tabWeek"
+              class="view-tab"
+              role="tab"
+              aria-selected="false"
+              data-view="week"
+              data-i18n="views.week"
+            >
+              НЕДЕЛЯ
+            </button>
+            <button
+              id="tabMonth"
+              class="view-tab"
+              role="tab"
+              aria-selected="false"
+              data-view="month"
+              data-i18n="views.month"
+            >
+              МЕСЯЦ
+            </button>
           </div>
         </div>
 
@@ -127,6 +155,18 @@
 
         <section id="weekView" class="content" hidden>
           <div class="week-grid" id="weekGrid"></div>
+        </section>
+
+        <section id="monthView" class="content card month-view" role="tabpanel" hidden>
+          <div class="month-weekdays" id="monthWeekdays" aria-hidden="true"></div>
+          <p id="monthEmpty" class="month-empty" hidden data-i18n="month.empty">На этот месяц задач пока нет.</p>
+          <div
+            id="monthGrid"
+            class="month-grid"
+            role="grid"
+            data-i18n-aria-label="month.label"
+            aria-label="Календарь"
+          ></div>
         </section>
 
         <section id="searchView" class="content card" hidden>

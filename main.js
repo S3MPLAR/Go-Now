@@ -25,6 +25,7 @@ const { buildICS, parseICS, buildCSV, buildMarkdown } = require('./src/export-fo
 const { pinToDesktop, isPinnedToDesktop, backend: pinBackend } = require('./src/pin');
 const { resolveTaskSound } = require('./src/sound-routing');
 const platform = require('./src/platform');
+const { acquireStoreLock, releaseStoreLock } = require('./src/store-lock');
 const { normalizeAccelerator, sameAccelerator, displayAccelerator } = require('./src/accelerators');
 
 const SMOKE = process.argv.includes('--smoke');
@@ -54,6 +55,14 @@ const WIDGET_MAX_WIDTH = 640;
 const WIDGET_MIN_HEIGHT = 300;
 const WIDGET_MAX_HEIGHT = 1000;
 const WIDGET_MIN_VISIBLE = 40;
+
+function windowIconPath() {
+  if (process.platform === 'win32') {
+    const ico = path.join(process.resourcesPath, 'icon.ico');
+    if (fs.existsSync(ico)) return ico;
+  }
+  return path.join(__dirname, 'renderer', 'assets', 'icon-256.png');
+}
 
 function clampInt(value, fallback, min, max) {
   if (value == null) return fallback;
@@ -446,7 +455,7 @@ function applySecurityPolicy() {
 async function init() {
   debugLog(`init userData=${app.getPath('userData')}`);
   applySecurityPolicy();
-  const storeLock = acquireStoreLock();
+  const storeLock = acquireStoreLock(app.getPath('userData'));
   try {
     await backupStore();
     await migrateUserData();
@@ -480,6 +489,7 @@ async function init() {
   }
   createTray();
   debugLog('tray created');
+  refreshIconsAfterUpdate();
   setupAutoUpdater();
   createApplicationMenu();
   if (!SMOKE) {
@@ -680,7 +690,7 @@ function createWidget() {
     show: false,
     hasShadow: false,
     title: 'Go, Now! Widget',
-    icon: path.join(__dirname, 'renderer', 'assets', 'icon-256.png'),
+    icon: windowIconPath(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -1257,7 +1267,7 @@ function openPlanner() {
     backgroundColor: THEME_BG[currentTheme()],
     show: false,
     title: 'Go, Now!',
-    icon: path.join(__dirname, 'renderer', 'assets', 'icon-256.png'),
+    icon: windowIconPath(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -1617,6 +1627,7 @@ function createQuickWindow() {
     skipTaskbar: true,
     show: false,
     backgroundColor: '#00000000',
+    icon: windowIconPath(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -1682,10 +1693,6 @@ function bridgeFilePath() {
   return path.join(app.getPath('userData'), 'bridge.json');
 }
 
-function storeLockPath() {
-  return path.join(app.getPath('userData'), 'store.lock');
-}
-
 async function backupStore() {
   try {
     const file = path.join(app.getPath('userData'), 'pixel-planner.json');
@@ -1726,49 +1733,6 @@ async function pruneBackups(dir) {
     }
   } catch (err) {
     debugLog(`backup prune failed: ${err.message}`);
-  }
-}
-
-function sleepSync(ms) {
-  try {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-  } catch (err) {
-    // ignore
-  }
-}
-
-function acquireStoreLock(timeoutMs = 2000) {
-  const lockPath = storeLockPath();
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    try {
-      const fd = fs.openSync(lockPath, 'wx');
-      fs.writeSync(fd, JSON.stringify({ pid: process.pid, at: new Date().toISOString() }));
-      fs.closeSync(fd);
-      return lockPath;
-    } catch (err) {
-      if (err.code !== 'EEXIST') return null;
-      try {
-        const stat = fs.statSync(lockPath);
-        if (Date.now() - stat.mtimeMs > 10000) {
-          fs.unlinkSync(lockPath);
-          continue;
-        }
-      } catch (inner) {
-        continue;
-      }
-      sleepSync(50);
-    }
-  }
-  return null;
-}
-
-function releaseStoreLock(lockPath) {
-  if (!lockPath) return;
-  try {
-    fs.unlinkSync(lockPath);
-  } catch (err) {
-    // ignore
   }
 }
 
@@ -2401,6 +2365,53 @@ async function promptUpdateInstall(info) {
   }
 }
 
+function refreshIconsAfterUpdate() {
+  if (!app.isPackaged || process.platform !== 'win32') return;
+  try {
+    const marker = path.join(app.getPath('userData'), '.last-version');
+    const version = app.getVersion();
+    let previous = '';
+    try {
+      previous = fs.readFileSync(marker, 'utf8').trim();
+    } catch {
+      // first run or marker missing
+    }
+    try {
+      fs.writeFileSync(marker, version, 'utf8');
+    } catch (err) {
+      debugLog(`version marker write failed: ${err.message}`);
+    }
+    if (!previous || previous === version) return;
+    const exe = process.execPath;
+    const shortcuts = [
+      path.join(app.getPath('desktop'), 'Go, Now!.lnk'),
+      path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Go, Now!.lnk')
+    ];
+    for (const shortcut of shortcuts) {
+      if (!fs.existsSync(shortcut)) continue;
+      try {
+        shell.writeShortcutLink(shortcut, 'update', {
+          target: exe,
+          icon: exe,
+          iconIndex: 0,
+          appUserModelId: 'com.gonow.app'
+        });
+      } catch (err) {
+        debugLog(`shortcut icon refresh failed: ${err.message}`);
+      }
+    }
+    setTimeout(() => {
+      try {
+        require('./src/win32').refreshShellIcons();
+      } catch (err) {
+        debugLog(`shell icon refresh failed: ${err.message}`);
+      }
+    }, 1200);
+  } catch (err) {
+    debugLog(`update icon refresh failed: ${err.message}`);
+  }
+}
+
 function createTray() {
   try {
     const icon = nativeImage.createFromPath(platform.trayIconPath());
@@ -2580,6 +2591,7 @@ function showReminder(task) {
       alwaysOnTop: true,
       show: false,
       hasShadow: false,
+      icon: windowIconPath(),
       webPreferences: {
         preload: path.join(__dirname, 'preload.js'),
         contextIsolation: true,

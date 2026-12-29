@@ -163,3 +163,56 @@ test('font applies only to task fields and resets; snooze presets can be added, 
     fs.rmSync(userData, { recursive: true, force: true });
   }
 });
+
+test('month view shows calendar, supports shortcuts, creates a task and opens the day', async () => {
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'gonow-e2e-'));
+  const args = ['.'];
+  if (process.platform === 'linux') args.push('--no-sandbox');
+  const app = await electron.launch({
+    args,
+    cwd: root,
+    env: { ...process.env, GONOW_USER_DATA: userData, PP_NOLOCK: '1', PP_DEBUG: '1' }
+  });
+
+  try {
+    const planner = await waitForPlanner(app);
+    const errors = [];
+    planner.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+    planner.on('pageerror', (error) => errors.push(String(error)));
+
+    await expect(planner.locator('#tabMonth')).toBeVisible();
+    await planner.locator('#tabMonth').click();
+    await expect(planner.locator('#monthView')).toBeVisible();
+    await expect(planner.locator('#monthGrid .month-cell')).toHaveCount(42);
+    await expect(planner.locator('#monthWeekdays .month-weekday')).toHaveCount(7);
+    await expect(planner.locator('#monthEmpty')).toBeVisible();
+    await expect(planner.locator('#rangeLabel')).not.toHaveText('');
+
+    await planner.keyboard.press('Digit1');
+    await expect(planner.locator('#dayView')).toBeVisible();
+    await planner.keyboard.press('Digit3');
+    await expect(planner.locator('#monthView')).toBeVisible();
+
+    const todayCell = planner.locator('#monthGrid .month-cell.today');
+    await expect(todayCell).toBeVisible();
+    await todayCell.dblclick({ position: { x: 24, y: 52 } });
+    await expect(planner.locator('#titleInput')).toBeFocused();
+
+    const title = `Month task ${Date.now()}`;
+    await planner.locator('#titleInput').fill(title);
+    await planner.locator('#addSubmit').click();
+    await expect(planner.locator('#monthGrid')).toContainText(title);
+    await expect(planner.locator('#monthEmpty')).toBeHidden();
+
+    await planner.locator('#monthGrid .month-cell.today .month-day-head').click();
+    await expect(planner.locator('#dayView')).toBeVisible();
+    await expect(planner.locator('#dayList')).toContainText(title);
+
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+    fs.rmSync(userData, { recursive: true, force: true });
+  }
+});

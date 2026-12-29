@@ -1,11 +1,22 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const {
+  DEFAULT_REMINDER_TIME,
+  RECURRENCES,
+  MAX_TAG_LENGTH,
+  MAX_SNOOZE_MINUTES,
+  todayString,
+  isDateString,
+  isTimeString,
+  normalizeInterval,
+  normalizeRecurrenceDay,
+  sanitizeTags,
+  normalizeNewTask,
+  applyTaskUpdate,
+  applyTaskCompletion
+} = require('./task-core');
 
-const DEFAULT_REMINDER_TIME = '09:00';
-const RECURRENCES = new Set(['none', 'daily', 'weekly', 'monthly', 'weekdays', 'everyN']);
-const MAX_TAGS = 5;
-const MAX_TAG_LENGTH = 24;
 const MAX_CUSTOM_SOUNDS = 5;
 const MAX_TAG_SOUNDS = 100;
 const BUILTIN_SOUND_IDS = new Set(['soft', 'pixel', 'bell', 'pulse', 'chime', 'click']);
@@ -73,7 +84,6 @@ const DEFAULT_OVERDUE_COLORS = Object.freeze({
 
 const DEFAULT_SNOOZE_PRESETS = Object.freeze([10]);
 const MAX_SNOOZE_PRESETS = 8;
-const MAX_SNOOZE_MINUTES = 366 * 24 * 60;
 
 function normalizeSnoozePresets(value) {
   if (!Array.isArray(value)) return DEFAULT_SNOOZE_PRESETS.slice();
@@ -284,17 +294,9 @@ class Store {
         } catch (inner) {
           // ignore
         }
-        try {
-          if (version === this.saveVersion) fs.writeFileSync(this.file, payload, 'utf8');
-          this.saveError = null;
-          this.saveRetryCount = 0;
-          return true;
-        } catch (fallbackErr) {
-          console.error('[store] fallback save failed:', fallbackErr.message);
-          this.saveError = fallbackErr;
-          this.scheduleRetrySave();
-          return false;
-        }
+        this.saveError = err;
+        this.scheduleRetrySave();
+        return false;
       } finally {
         this.savePromise = null;
         if (this.saveQueued) {
@@ -446,40 +448,7 @@ class Store {
   }
 
   addTask(input) {
-    const title = String(input.title || '')
-      .trim()
-      .slice(0, 140);
-    if (!title) throw new Error('title required');
-    const notify = input.notify !== false;
-    const date = isDateString(input.date) ? input.date : input.date === null ? null : todayString();
-    const recurrence = date && RECURRENCES.has(input.recurrence) ? input.recurrence : 'none';
-    const recurrenceInterval = recurrence === 'everyN' ? normalizeInterval(input.recurrenceInterval) : null;
-    const recurrenceDay = recurrence === 'monthly' ? normalizeRecurrenceDay(input.recurrenceDay, date) : null;
-    const task = {
-      id: crypto.randomUUID(),
-      title,
-      date,
-      time: date && isTimeString(input.time) ? input.time : null,
-      note: String(input.note || '')
-        .trim()
-        .slice(0, 1000),
-      recurrence,
-      recurrenceInterval,
-      recurrenceDay,
-      notify,
-      important: !!input.important,
-      tags: sanitizeTags(input.tags),
-      order: Number.isFinite(input.order) ? input.order : null,
-      done: false,
-      doneAt: null,
-      archived: false,
-      archivedAt: null,
-      notifiedFor: null,
-      snoozeUntil: null,
-      spawnedId: null,
-      spawnedBy: null,
-      createdAt: new Date().toISOString()
-    };
+    const task = normalizeNewTask(input || {});
     this.data.tasks.push(task);
     this.revealTags(task.tags);
     this.scheduleSave();
@@ -489,57 +458,13 @@ class Store {
   updateTask(id, input) {
     const task = this.getTask(id);
     if (!task) return null;
-    const title = String(input.title != null ? input.title : task.title)
-      .trim()
-      .slice(0, 140);
-    if (!title) return null;
-    const notify = input.notify !== undefined ? input.notify !== false : task.notify !== false;
-    const dateRaw = input.date !== undefined ? input.date : task.date;
-    const date = dateRaw === null ? null : isDateString(dateRaw) ? dateRaw : todayString();
-    const timeRaw = input.time !== undefined ? input.time : task.time;
-    const time = date && isTimeString(timeRaw) ? timeRaw : null;
-    const recurrence = date
-      ? RECURRENCES.has(input.recurrence)
-        ? input.recurrence
-        : RECURRENCES.has(task.recurrence)
-          ? task.recurrence
-          : 'none'
-      : 'none';
-    const intervalSource = input.recurrenceInterval !== undefined ? input.recurrenceInterval : task.recurrenceInterval;
-    const recurrenceInterval = recurrence === 'everyN' ? normalizeInterval(intervalSource) : null;
-    const recurrenceDay =
-      recurrence === 'monthly'
-        ? normalizeRecurrenceDay(
-            input.recurrenceDay !== undefined ? input.recurrenceDay : date !== task.date ? date : task.recurrenceDay,
-            date
-          )
-        : null;
-    const scheduleChanged =
-      date !== task.date ||
-      time !== task.time ||
-      recurrence !== task.recurrence ||
-      recurrenceInterval !== (task.recurrenceInterval || null) ||
-      recurrenceDay !== (task.recurrenceDay || null) ||
-      notify !== (task.notify !== false);
-    task.title = title;
-    task.date = date;
-    task.time = time;
-    task.recurrence = recurrence;
-    task.recurrenceInterval = recurrenceInterval;
-    task.recurrenceDay = recurrenceDay;
-    task.notify = notify;
-    if (input.important !== undefined) task.important = !!input.important;
-    if (input.tags !== undefined) task.tags = sanitizeTags(input.tags);
-    if (input.order !== undefined) task.order = Number.isFinite(input.order) ? input.order : null;
-    if (input.note !== undefined)
-      task.note = String(input.note || '')
-        .trim()
-        .slice(0, 1000);
-    if (input.tags !== undefined) this.revealTags(task.tags);
-    if (scheduleChanged) {
-      task.notifiedFor = null;
-      task.snoozeUntil = null;
+    let result;
+    try {
+      result = applyTaskUpdate(task, input || {});
+    } catch (err) {
+      return null;
     }
+    if (result.tagsChanged) this.revealTags(task.tags);
     this.scheduleSave();
     return task;
   }
@@ -547,59 +472,10 @@ class Store {
   setDone(id, done) {
     const task = this.getTask(id);
     if (!task) return null;
-    const want = !!done;
-    if (task.done === want) return task;
-    task.done = want;
-    task.doneAt = want ? new Date().toISOString() : null;
-    if (want && task.recurrence !== 'none' && !task.spawnedId) {
-      const next = this.spawnNext(task);
-      if (next) {
-        task.spawnedId = next.id;
-        next.spawnedBy = task.id;
-      }
-    }
-    if (!want) this.discardSpawn(task);
+    const result = applyTaskCompletion(this.data.tasks, task, done);
+    if (!result.changed) return task;
     this.scheduleSave();
     return task;
-  }
-
-  spawnNext(task) {
-    const recurrence = RECURRENCES.has(task.recurrence) ? task.recurrence : 'none';
-    let nextDate = nextRecurrenceDate(task.date, recurrence, task.recurrenceInterval, task.recurrenceDay);
-    const today = todayString();
-    let guard = 0;
-    while (nextDate < today && guard < 500) {
-      nextDate = nextRecurrenceDate(nextDate, recurrence, task.recurrenceInterval, task.recurrenceDay);
-      guard += 1;
-    }
-    const next = {
-      ...task,
-      id: crypto.randomUUID(),
-      date: nextDate,
-      recurrence,
-      recurrenceInterval: recurrence === 'everyN' ? normalizeInterval(task.recurrenceInterval) : null,
-      recurrenceDay: recurrence === 'monthly' ? normalizeRecurrenceDay(task.recurrenceDay, nextDate) : null,
-      done: false,
-      doneAt: null,
-      archived: false,
-      archivedAt: null,
-      notifiedFor: null,
-      snoozeUntil: null,
-      spawnedId: null,
-      spawnedBy: task.id,
-      createdAt: new Date().toISOString()
-    };
-    this.data.tasks.push(next);
-    return next;
-  }
-
-  discardSpawn(task) {
-    if (!task.spawnedId) return;
-    const child = this.getTask(task.spawnedId);
-    if (child && !child.done) {
-      this.data.tasks = this.data.tasks.filter((item) => item.id !== child.id);
-    }
-    task.spawnedId = null;
   }
 
   removeTask(id) {
@@ -821,82 +697,12 @@ class Store {
   }
 }
 
-function todayString() {
-  return toDateString(new Date());
-}
-
-function toDateString(dt) {
-  const y = dt.getFullYear();
-  const m = String(dt.getMonth() + 1).padStart(2, '0');
-  const d = String(dt.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function isDateString(value) {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
-}
-
-function isTimeString(value) {
-  return typeof value === 'string' && /^\d{2}:\d{2}$/.test(value);
-}
-
-function addDays(dateStr, days) {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const dt = new Date(y, m - 1, d, 12, 0, 0, 0);
-  dt.setDate(dt.getDate() + days);
-  return toDateString(dt);
-}
-
-function addMonths(dateStr, months, anchorDay) {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const day = anchorDay || d;
-  const base = new Date(y, m - 1 + months, 1, 12, 0, 0, 0);
-  const lastDay = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
-  base.setDate(Math.min(day, lastDay));
-  return toDateString(base);
-}
-
-function nextWeekday(dateStr) {
-  let next = addDays(dateStr, 1);
-  for (let i = 0; i < 7; i += 1) {
-    const [y, m, d] = next.split('-').map(Number);
-    const day = new Date(y, m - 1, d, 12, 0, 0, 0).getDay();
-    if (day !== 0 && day !== 6) return next;
-    next = addDays(next, 1);
-  }
-  return next;
-}
-
-function normalizeInterval(value) {
-  const number = Number(value);
-  if (!Number.isFinite(number)) return 2;
-  return Math.min(365, Math.max(2, Math.round(number)));
-}
-
-function normalizeRecurrenceDay(value, date) {
-  const day = Number(value);
-  if (Number.isFinite(day) && day >= 1 && day <= 31) return Math.round(day);
-  const parts = String(date || '')
-    .split('-')
-    .map(Number);
-  return parts[2] >= 1 && parts[2] <= 31 ? parts[2] : null;
-}
-
-function nextRecurrenceDate(dateStr, recurrence, interval, anchorDay) {
-  if (recurrence === 'weekly') return addDays(dateStr, 7);
-  if (recurrence === 'monthly') return addMonths(dateStr, 1, anchorDay);
-  if (recurrence === 'weekdays') return nextWeekday(dateStr);
-  if (recurrence === 'everyN') return addDays(dateStr, normalizeInterval(interval));
-  return addDays(dateStr, 1);
-}
-
 function dueMs(task) {
-  const [y, m, d] = String(task.date || '')
-    .split('-')
-    .map(Number);
-  if (!y || !m || !d) return null;
-  const [hh, mm] = (task.time || DEFAULT_REMINDER_TIME).split(':').map(Number);
-  const dt = new Date(y, m - 1, d, hh || 0, mm || 0, 0, 0);
+  if (!isDateString(task.date)) return null;
+  const time = isTimeString(task.time) ? task.time : DEFAULT_REMINDER_TIME;
+  const [y, m, d] = task.date.split('-').map(Number);
+  const [hh, mm] = time.split(':').map(Number);
+  const dt = new Date(y, m - 1, d, hh, mm, 0, 0);
   const ms = dt.getTime();
   return Number.isNaN(ms) ? null : ms;
 }
@@ -974,24 +780,6 @@ function normalizeImportedTask(raw) {
     spawnedBy: raw.spawnedBy || null,
     createdAt: raw.createdAt || new Date().toISOString()
   };
-}
-
-function sanitizeTags(value) {
-  const list = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
-  const seen = new Set();
-  const tags = [];
-  for (const item of list) {
-    const tag = String(item || '')
-      .trim()
-      .slice(0, MAX_TAG_LENGTH);
-    if (!tag) continue;
-    const key = tag.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    tags.push(tag);
-    if (tags.length >= MAX_TAGS) break;
-  }
-  return tags;
 }
 
 function tryReadJson(file) {

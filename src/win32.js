@@ -77,4 +77,16 @@ function isPinnedToDesktopNative(hwnd) {
   return toHandle(a.FindWindowExW(parent, 0n, 'SHELLDLL_DefView', null)) !== 0n;
 }
 
-module.exports = { pinToDesktopNative, isPinnedToDesktopNative, findDesktopTarget };
+function refreshShellIcons() {
+  if (process.platform !== 'win32') return false;
+  const a = load();
+  if (!a.SHChangeNotify) {
+    const shell32 = koffi.load('shell32.dll');
+    a.SHChangeNotify = shell32.func('SHChangeNotify', 'void', ['int32', 'uint32', 'uint64', 'uint64']);
+  }
+  // SHCNE_ASSOCCHANGED with SHCNF_IDLIST asks Explorer to reload shell icons.
+  a.SHChangeNotify(0x08000000, 0, 0n, 0n);
+  return true;
+}
+
+module.exports = { pinToDesktopNative, isPinnedToDesktopNative, findDesktopTarget, refreshShellIcons };

@@ -12,7 +12,7 @@
     "presmoke": "npm run build:mcp",
     "smoke": "electron . --smoke",
     "pretest": "npm run build:mcp",
-    "test": "node scripts/test-store.js && node scripts/test-quick-parse.js && node scripts/test-accelerators.js && node scripts/test-sound-routing.js && node scripts/test-data-transfer.js && node scripts/test-export-formats.js && node scripts/test-win32.js && node scripts/test-mcp-guard.js",
+    "test": "node scripts/test-store.js && node scripts/test-lock.js && node scripts/test-quick-parse.js && node scripts/test-accelerators.js && node scripts/test-sound-routing.js && node scripts/test-data-transfer.js && node scripts/test-export-formats.js && node scripts/test-win32.js && node scripts/test-mcp-guard.js",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc --noEmit && npm run typecheck:mcp",
@@ -82,6 +82,10 @@
       {
         "from": "mcp/gonow-mcp.js",
         "to": "mcp/gonow-mcp.js"
+      },
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
       }
     ],
     "win": {
