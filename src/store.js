@@ -19,6 +19,11 @@ const {
 
 const MAX_CUSTOM_SOUNDS = 5;
 const MAX_TAG_SOUNDS = 100;
+const MAX_TASK_TEMPLATES = 30;
+const MAX_SAVED_SEARCHES = 20;
+const SEARCH_FILTERS = new Set(['all', 'active', 'done', 'archived', 'important', 'undated', 'overdue', 'today']);
+const VALID_THEMES = new Set(['peach', 'mint', 'sky', 'lavender', 'night', 'mono', 'warm', 'ocean', 'garden']);
+const VALID_LANGUAGES = new Set(['ru', 'en']);
 const BUILTIN_SOUND_IDS = new Set(['soft', 'pixel', 'bell', 'pulse', 'chime', 'click']);
 const SCHEMA_VERSION = 3;
 
@@ -132,6 +137,97 @@ function normalizeOverdueSettings(raw) {
   };
 }
 
+function normalizeTaskTemplate(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const title = String(raw.title || '')
+    .trim()
+    .slice(0, 140);
+  if (!title) return null;
+  const name =
+    String(raw.name || title)
+      .trim()
+      .replace(/\s+/g, ' ')
+      .slice(0, 60) || title.slice(0, 60);
+  const id = typeof raw.id === 'string' && /^tpl-[a-z0-9-]+$/i.test(raw.id) ? raw.id : `tpl-${crypto.randomUUID()}`;
+  const recurrence = RECURRENCES.has(raw.recurrence) ? raw.recurrence : 'none';
+  const recurrenceInterval = recurrence === 'everyN' ? normalizeInterval(raw.recurrenceInterval) : null;
+  const recurrenceDay = recurrence === 'monthly' ? normalizeRecurrenceDay(raw.recurrenceDay, raw.date || null) : null;
+  return {
+    id,
+    name,
+    title,
+    note: String(raw.note || '')
+      .trim()
+      .slice(0, 1000),
+    time: isTimeString(raw.time) ? raw.time : null,
+    recurrence,
+    recurrenceInterval,
+    recurrenceDay,
+    notify: raw.notify !== false,
+    important: !!raw.important,
+    tags: sanitizeTags(raw.tags),
+    createdAt: typeof raw.createdAt === 'string' && raw.createdAt ? raw.createdAt : new Date().toISOString()
+  };
+}
+
+function sanitizeTaskTemplates(value) {
+  if (!Array.isArray(value)) return [];
+  const result = [];
+  const seen = new Set();
+  for (const raw of value) {
+    const item = normalizeTaskTemplate(raw);
+    if (!item || seen.has(item.id)) continue;
+    seen.add(item.id);
+    result.push(item);
+    if (result.length >= MAX_TASK_TEMPLATES) break;
+  }
+  return result;
+}
+
+function normalizeSavedSearch(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const query = String(raw.query || '')
+    .trim()
+    .slice(0, 200);
+  const filter = SEARCH_FILTERS.has(raw.filter) ? raw.filter : 'all';
+  const tagMode = raw.tagMode === 'any' ? 'any' : 'all';
+  const activeTag =
+    typeof raw.activeTag === 'string' && raw.activeTag.trim() ? raw.activeTag.trim().slice(0, 24) : null;
+  if (!query && filter === 'all' && !activeTag) return null;
+  let name =
+    String(raw.name || '')
+      .trim()
+      .replace(/\s+/g, ' ')
+      .slice(0, 60) ||
+    query ||
+    filter;
+  if (!name) name = 'Search';
+  const id = /^srch-[a-z0-9-]+$/i.test(raw.id) ? raw.id : `srch-${crypto.randomUUID()}`;
+  return {
+    id,
+    name,
+    query,
+    filter,
+    tagMode,
+    activeTag,
+    createdAt: typeof raw.createdAt === 'string' && raw.createdAt ? raw.createdAt : new Date().toISOString()
+  };
+}
+
+function sanitizeSavedSearches(value) {
+  if (!Array.isArray(value)) return [];
+  const result = [];
+  const seen = new Set();
+  for (const raw of value) {
+    const item = normalizeSavedSearch(raw);
+    if (!item || seen.has(item.id)) continue;
+    seen.add(item.id);
+    result.push(item);
+    if (result.length >= MAX_SAVED_SEARCHES) break;
+  }
+  return result;
+}
+
 class Store {
   constructor(dir) {
     this.dir = dir;
@@ -173,7 +269,9 @@ class Store {
         fontFamily: '',
         widgetOpacity: 100,
         quickOpacity: 100,
-        snoozePresets: DEFAULT_SNOOZE_PRESETS.slice()
+        snoozePresets: DEFAULT_SNOOZE_PRESETS.slice(),
+        taskTemplates: [],
+        savedSearches: []
       }
     };
     const parsed = this.readStoreFile();
@@ -203,6 +301,8 @@ class Store {
     Object.assign(base.settings, normalizeOverdueSettings(base.settings));
     Object.assign(base.settings, normalizeAppearanceSettings(base.settings));
     base.settings.snoozePresets = normalizeSnoozePresets(base.settings.snoozePresets);
+    base.settings.taskTemplates = sanitizeTaskTemplates(base.settings.taskTemplates);
+    base.settings.savedSearches = sanitizeSavedSearches(base.settings.savedSearches);
     base.schemaVersion = SCHEMA_VERSION;
     return base;
   }
@@ -388,7 +488,168 @@ class Store {
     Object.assign(this.data.settings, normalizeOverdueSettings(this.data.settings));
     Object.assign(this.data.settings, normalizeAppearanceSettings(this.data.settings));
     this.data.settings.snoozePresets = normalizeSnoozePresets(this.data.settings.snoozePresets);
+    this.data.settings.taskTemplates = sanitizeTaskTemplates(this.data.settings.taskTemplates);
+    this.data.settings.savedSearches = sanitizeSavedSearches(this.data.settings.savedSearches);
     this.scheduleSave();
+  }
+
+  listTemplates() {
+    return sanitizeTaskTemplates(this.data.settings.taskTemplates).map((item) => ({
+      ...item,
+      tags: [...item.tags]
+    }));
+  }
+
+  saveTemplate(input) {
+    const existing = sanitizeTaskTemplates(this.data.settings.taskTemplates);
+    const source = input && typeof input === 'object' ? input : {};
+    const requestedId = typeof source.id === 'string' && /^tpl-[a-z0-9-]+$/i.test(source.id) ? source.id : '';
+    const previous = requestedId ? existing.find((item) => item.id === requestedId) : null;
+    const item = normalizeTaskTemplate({
+      ...source,
+      id: previous ? previous.id : undefined,
+      createdAt: previous ? previous.createdAt : source.createdAt
+    });
+    if (!item) throw new Error('template title required');
+    const index = existing.findIndex((entry) => entry.id === item.id);
+    if (index >= 0) {
+      existing[index] = item;
+    } else {
+      if (existing.length >= MAX_TASK_TEMPLATES) throw new Error('too many templates');
+      existing.push(item);
+    }
+    this.data.settings.taskTemplates = existing;
+    this.scheduleSave();
+    return { ...item, tags: [...item.tags] };
+  }
+
+  deleteTemplate(id) {
+    const current = sanitizeTaskTemplates(this.data.settings.taskTemplates);
+    const next = current.filter((item) => item.id !== id);
+    if (next.length === current.length) return false;
+    this.data.settings.taskTemplates = next;
+    this.scheduleSave();
+    return true;
+  }
+
+  listSavedSearches() {
+    return sanitizeSavedSearches(this.data.settings.savedSearches);
+  }
+
+  saveSavedSearch(input) {
+    const existing = sanitizeSavedSearches(this.data.settings.savedSearches);
+    const source = input && typeof input === 'object' ? input : {};
+    const requestedId = typeof source.id === 'string' && /^srch-[a-z0-9-]+$/i.test(source.id) ? source.id : '';
+    const previous = requestedId ? existing.find((item) => item.id === requestedId) : null;
+    const item = normalizeSavedSearch({
+      ...source,
+      id: previous ? previous.id : undefined,
+      createdAt: previous ? previous.createdAt : source.createdAt
+    });
+    if (!item) throw new Error('search criteria required');
+    const index = existing.findIndex((entry) => entry.id === item.id);
+    if (index >= 0) {
+      existing[index] = item;
+    } else {
+      if (existing.length >= MAX_SAVED_SEARCHES) throw new Error('too many saved searches');
+      existing.push(item);
+    }
+    this.data.settings.savedSearches = existing;
+    this.scheduleSave();
+    return item;
+  }
+
+  deleteSavedSearch(id) {
+    const current = sanitizeSavedSearches(this.data.settings.savedSearches);
+    const next = current.filter((item) => item.id !== id);
+    if (next.length === current.length) return false;
+    this.data.settings.savedSearches = next;
+    this.scheduleSave();
+    return true;
+  }
+
+  exportSettings() {
+    const settings = this.data.settings;
+    const clone = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
+    const exported = {
+      theme: VALID_THEMES.has(settings.theme) ? settings.theme : 'peach',
+      language: VALID_LANGUAGES.has(settings.language) ? settings.language : 'ru',
+      fontFamily: typeof settings.fontFamily === 'string' ? settings.fontFamily : '',
+      widgetOpacity: settings.widgetOpacity ?? 100,
+      quickOpacity: settings.quickOpacity ?? 100,
+      overdueHighlight: settings.overdueHighlight !== false,
+      overdueColors: clone(settings.overdueColors || DEFAULT_OVERDUE_COLORS),
+      hiddenTags: clone(Array.isArray(settings.hiddenTags) ? settings.hiddenTags : []),
+      snoozePresets: clone(settings.snoozePresets || []),
+      taskTemplates: clone(settings.taskTemplates || []),
+      savedSearches: clone(settings.savedSearches || []),
+      hotkey: typeof settings.hotkey === 'string' ? settings.hotkey : '',
+      quickHotkey: typeof settings.quickHotkey === 'string' ? settings.quickHotkey : '',
+      openPlannerOnStart: settings.openPlannerOnStart !== false,
+      autostart: settings.autostart !== false,
+      widgetAlwaysOnTop: settings.widgetAlwaysOnTop === true,
+      autoCleanupDone: ['never', '30', '90'].includes(settings.autoCleanupDone) ? settings.autoCleanupDone : 'never',
+      notificationSound: BUILTIN_SOUND_IDS.has(settings.notificationSound) ? settings.notificationSound : 'soft',
+      notificationVolume: normalizeVolume(settings.notificationVolume),
+      notificationTagSounds: sanitizeTagSounds(settings.notificationTagSounds, [])
+    };
+    return JSON.parse(JSON.stringify(exported));
+  }
+
+  importSettings(raw) {
+    const source =
+      raw && typeof raw === 'object' && raw.settings && typeof raw.settings === 'object' && !Array.isArray(raw.settings)
+        ? raw.settings
+        : raw;
+    if (!source || typeof source !== 'object' || Array.isArray(source)) throw new Error('invalid settings');
+    const patch = {};
+    if (VALID_THEMES.has(source.theme)) patch.theme = source.theme;
+    if (VALID_LANGUAGES.has(source.language)) patch.language = source.language;
+    if (typeof source.fontFamily === 'string') patch.fontFamily = source.fontFamily;
+    if (source.widgetOpacity !== undefined) patch.widgetOpacity = source.widgetOpacity;
+    if (source.quickOpacity !== undefined) patch.quickOpacity = source.quickOpacity;
+    if (typeof source.overdueHighlight === 'boolean') patch.overdueHighlight = source.overdueHighlight;
+    if (source.overdueColors && typeof source.overdueColors === 'object' && !Array.isArray(source.overdueColors)) {
+      patch.overdueColors = source.overdueColors;
+    }
+    if (Array.isArray(source.hiddenTags)) {
+      const seen = new Set();
+      const hiddenTags = [];
+      for (const item of source.hiddenTags) {
+        const tag = String(item || '')
+          .trim()
+          .slice(0, 24);
+        if (!tag) continue;
+        const key = tag.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        hiddenTags.push(tag);
+        if (hiddenTags.length >= 100) break;
+      }
+      patch.hiddenTags = hiddenTags;
+    }
+    if (source.snoozePresets !== undefined) patch.snoozePresets = source.snoozePresets;
+    if (source.taskTemplates !== undefined) patch.taskTemplates = source.taskTemplates;
+    if (source.savedSearches !== undefined) patch.savedSearches = source.savedSearches;
+    if (typeof source.hotkey === 'string') patch.hotkey = source.hotkey.trim().slice(0, 80);
+    if (typeof source.quickHotkey === 'string') patch.quickHotkey = source.quickHotkey.trim().slice(0, 80);
+    if (typeof source.openPlannerOnStart === 'boolean') patch.openPlannerOnStart = source.openPlannerOnStart;
+    if (typeof source.autostart === 'boolean') patch.autostart = source.autostart;
+    if (typeof source.widgetAlwaysOnTop === 'boolean') patch.widgetAlwaysOnTop = source.widgetAlwaysOnTop;
+    if (['never', '30', '90'].includes(String(source.autoCleanupDone))) {
+      patch.autoCleanupDone = String(source.autoCleanupDone);
+    }
+    if (BUILTIN_SOUND_IDS.has(source.notificationSound)) patch.notificationSound = source.notificationSound;
+    if (source.notificationVolume !== undefined) patch.notificationVolume = normalizeVolume(source.notificationVolume);
+    if (
+      source.notificationTagSounds &&
+      typeof source.notificationTagSounds === 'object' &&
+      !Array.isArray(source.notificationTagSounds)
+    ) {
+      patch.notificationTagSounds = sanitizeTagSounds(source.notificationTagSounds, []);
+    }
+    this.setSettings(patch);
+    return this.exportSettings();
   }
 
   hideTag(tag) {

@@ -25,9 +25,12 @@
   const searchInput = document.getElementById('searchInput');
   const searchInputWrap = document.getElementById('searchInputWrap');
   const searchTagsMenu = document.getElementById('searchTagsMenu');
-  const searchClear = document.getElementById('searchClear');
   const filterChips = document.getElementById('filterChips');
   const activeTagChip = document.getElementById('activeTagChip');
+  const searchTagModeSelect = document.getElementById('searchTagMode');
+  const savedSearchMenu = document.getElementById('savedSearchMenu');
+  const savedSearchList = document.getElementById('savedSearchList');
+  const saveSearchBtn = document.getElementById('saveSearchBtn');
   const searchStats = document.getElementById('searchStats');
   const searchResults = document.getElementById('searchResults');
   const searchEmpty = document.getElementById('searchEmpty');
@@ -44,6 +47,9 @@
   const statsChart = document.getElementById('statsChart');
   const statsHint = document.getElementById('statsHint');
   const titleInput = document.getElementById('titleInput');
+  const templateSelect = document.getElementById('templateSelect');
+  const templateSaveBtn = document.getElementById('templateSaveBtn');
+  const templateDeleteBtn = document.getElementById('templateDeleteBtn');
   const dateInput = document.getElementById('dateInput');
   const timeInput = document.getElementById('timeInput');
   const repeatInput = document.getElementById('repeatInput');
@@ -78,6 +84,8 @@
   const exportBtn = document.getElementById('exportBtn');
   const importBtn = document.getElementById('importBtn');
   const openDataBtn = document.getElementById('openDataBtn');
+  const exportSettingsBtn = document.getElementById('exportSettingsBtn');
+  const importSettingsBtn = document.getElementById('importSettingsBtn');
   const exportIcsBtn = document.getElementById('exportIcsBtn');
   const importIcsBtn = document.getElementById('importIcsBtn');
   const exportCsvBtn = document.getElementById('exportCsvBtn');
@@ -108,7 +116,11 @@
   const brandLogo = document.getElementById('brandLogo');
   const logoPreview = document.getElementById('logoPreview');
   const logoHint = document.getElementById('logoHint');
-  const themeGrid = document.getElementById('themeGrid');
+  const themePicker = document.getElementById('themePicker');
+  const themeSelectBtn = document.getElementById('themeSelectBtn');
+  const themeSelectDot = document.getElementById('themeSelectDot');
+  const themeSelectLabel = document.getElementById('themeSelectLabel');
+  const themeMenu = document.getElementById('themeMenu');
   const languageRow = document.getElementById('languageRow');
   const logoChooseBtn = document.getElementById('logoChooseBtn');
   const logoResetBtn = document.getElementById('logoResetBtn');
@@ -167,6 +179,11 @@
   let searchDebounce = null;
   let searchTagOptions = [];
   let searchTagIndex = -1;
+  let searchTagMode = 'all';
+  let savedSearches = [];
+  let savedSearchOptions = [];
+  let savedSearchIndex = -1;
+  let savedSearchButtonTimer = null;
   let toastTimer = null;
   let toastAction = null;
   let knownTags = [];
@@ -386,6 +403,10 @@
 
   function isSearchActive() {
     return !!searchQuery.trim() || !!activeTag || searchFilter !== 'all';
+  }
+
+  function canSaveCurrentSearch() {
+    return isSearchActive() || !!searchInput.value.trim();
   }
 
   function updateOverdueClasses(now = new Date()) {
@@ -616,8 +637,8 @@
       if (row) focusTaskId = row.dataset.id || null;
       if (active.classList) {
         focusClass =
-          ['checkbox', 'flag-btn', 'edit-btn', 'del-btn', 'restore-btn', 'move-btn', 'tag-chip'].find((name) =>
-            active.classList.contains(name)
+          ['checkbox', 'flag-btn', 'dup-btn', 'edit-btn', 'del-btn', 'restore-btn', 'move-btn', 'tag-chip'].find(
+            (name) => active.classList.contains(name)
           ) || null;
       }
     }
@@ -720,12 +741,25 @@
     filterChips.querySelectorAll('.filter-chip').forEach((chip) => {
       chip.classList.toggle('active', chip.dataset.filter === searchFilter);
     });
-    searchClear.hidden = !isSearchActive();
     if (activeTag) {
       activeTagChip.hidden = false;
       activeTagChip.textContent = `#${activeTag} ×`;
     } else {
       activeTagChip.hidden = true;
+    }
+    if (searchTagModeSelect) {
+      const parsed = parseSearchTerms(searchInput.value);
+      searchTagModeSelect.hidden = parsed.tags.length < 2;
+      searchTagModeSelect.value = searchTagMode;
+    }
+    if (saveSearchBtn) {
+      const canSave = canSaveCurrentSearch();
+      saveSearchBtn.hidden = !canSave;
+      saveSearchBtn.disabled = !canSave;
+    }
+    if (savedSearchMenu && !savedSearchMenu.hidden) {
+      renderSavedSearches();
+      if (!savedSearchOptions.length) hideSavedSearchMenu();
     }
   }
 
@@ -734,7 +768,10 @@
     searchInput.value = '';
     searchFilter = 'all';
     activeTag = null;
+    searchTagMode = 'all';
+    if (searchTagModeSelect) searchTagModeSelect.value = 'all';
     hideSearchTagMenu();
+    hideSavedSearchMenu();
     syncSearchUi();
   }
 
@@ -742,6 +779,151 @@
     activeTag = activeTag && activeTag.toLowerCase() === tag.toLowerCase() ? null : tag;
     syncSearchUi();
     render();
+  }
+
+  function hideSavedSearchMenu() {
+    if (!savedSearchMenu) return;
+    savedSearchMenu.hidden = true;
+    savedSearchIndex = -1;
+    if (savedSearchList) {
+      savedSearchList.querySelectorAll('.saved-search-option').forEach((button) => {
+        button.classList.remove('active');
+        button.setAttribute('aria-selected', 'false');
+      });
+    }
+  }
+
+  function savedSearchCriteriaText(item) {
+    const parts = [];
+    const query = String(item.query || '').trim();
+    if (query) parts.push(query);
+    if (item.activeTag && !query.toLowerCase().includes(`#${String(item.activeTag).toLowerCase()}`)) {
+      parts.push(`#${item.activeTag}`);
+    }
+    if (item.filter && item.filter !== 'all') {
+      const chip = filterChips.querySelector(`.filter-chip[data-filter="${item.filter}"]`);
+      parts.push(chip ? chip.textContent.trim().toLowerCase() : String(item.filter));
+    }
+    return parts.join(' · ') || t('search.title');
+  }
+
+  function filteredSavedSearches() {
+    const query = searchInput.value.trim().toLowerCase();
+    if (!query) return savedSearches;
+    const terms = query.split(/\s+/).filter(Boolean);
+    return savedSearches.filter((item) => {
+      const haystack = [item.name, item.query, item.activeTag, item.filter].filter(Boolean).join(' ').toLowerCase();
+      return terms.every((term) => haystack.includes(term));
+    });
+  }
+
+  function setSavedSearchActive(index) {
+    if (!savedSearchOptions.length || !savedSearchList) return;
+    savedSearchIndex = (index + savedSearchOptions.length) % savedSearchOptions.length;
+    savedSearchList.querySelectorAll('.saved-search-option').forEach((button, itemIndex) => {
+      const active = itemIndex === savedSearchIndex;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    const activeButton = savedSearchList.querySelector('.saved-search-option.active');
+    if (activeButton && typeof activeButton.scrollIntoView === 'function') {
+      activeButton.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function applySavedSearch(item) {
+    if (!item) return;
+    searchQuery = item.query || '';
+    searchInput.value = searchQuery;
+    searchFilter = item.filter || 'all';
+    searchTagMode = item.tagMode === 'any' ? 'any' : 'all';
+    activeTag = item.activeTag || null;
+    clearTimeout(searchDebounce);
+    hideSearchTagMenu();
+    hideSavedSearchMenu();
+    syncSearchUi();
+    render();
+  }
+
+  function renderSavedSearches() {
+    if (!savedSearchList) return;
+    savedSearchOptions = filteredSavedSearches();
+    savedSearchIndex = -1;
+    savedSearchList.replaceChildren();
+    savedSearchOptions.forEach((item, index) => {
+      const row = document.createElement('div');
+      row.className = 'saved-search-item';
+      row.setAttribute('role', 'presentation');
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'saved-search-option';
+      option.dataset.id = item.id;
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', 'false');
+      const name = document.createElement('span');
+      name.className = 'saved-search-name';
+      name.textContent = item.name || t('search.title');
+      const meta = document.createElement('span');
+      meta.className = 'saved-search-meta';
+      meta.textContent = savedSearchCriteriaText(item);
+      option.append(name, meta);
+      option.addEventListener('mousedown', (event) => event.preventDefault());
+      option.addEventListener('mouseenter', () => setSavedSearchActive(index));
+      option.addEventListener('click', () => applySavedSearch(item));
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'saved-search-delete';
+      remove.dataset.id = item.id;
+      remove.title = t('savedSearch.delete');
+      remove.setAttribute('aria-label', t('savedSearch.delete'));
+      remove.textContent = '\u00d7';
+      remove.addEventListener('mousedown', (event) => event.preventDefault());
+      remove.addEventListener('click', (event) => {
+        event.stopPropagation();
+        deleteSavedSearch(item.id);
+      });
+      row.append(option, remove);
+      savedSearchList.appendChild(row);
+    });
+  }
+
+  async function deleteSavedSearch(id) {
+    if (!id) return;
+    try {
+      await api.deleteSavedSearch(id);
+      const updated = await api.getSavedSearches();
+      savedSearches = Array.isArray(updated) ? updated : [];
+    } catch (err) {
+      return;
+    }
+    renderSavedSearches();
+    if (savedSearchMenu && !savedSearchMenu.hidden && !savedSearchOptions.length) {
+      hideSavedSearchMenu();
+    }
+  }
+
+  function showSavedSearchMenu() {
+    if (!savedSearchMenu) return;
+    if (searchTagsMenu && !searchTagsMenu.hidden) {
+      hideSavedSearchMenu();
+      return;
+    }
+    renderSavedSearches();
+    if (!savedSearchOptions.length) {
+      hideSavedSearchMenu();
+      return;
+    }
+    savedSearchMenu.hidden = false;
+  }
+
+  async function loadSavedSearches() {
+    try {
+      const list = await api.getSavedSearches();
+      savedSearches = Array.isArray(list) ? list : [];
+    } catch (err) {
+      savedSearches = [];
+    }
+    renderSavedSearches();
   }
 
   function formatGroupDate(dateStr) {
@@ -858,14 +1040,22 @@
   function renderSearch() {
     const tag = activeTag ? activeTag.toLowerCase() : null;
     const parsed = parseSearchTerms(searchQuery);
+    const today = todayString();
     const source = searchFilter === 'archived' ? archivedTasks : allTasks;
     let tasks = source.filter((task) => {
       const taskTags = (task.tags || []).map((item) => item.toLowerCase());
       if (tag && !taskTags.includes(tag)) return false;
       if (searchFilter === 'active' && task.done) return false;
       if (searchFilter === 'done' && !task.done) return false;
-      if (parsed.tags.length && !parsed.tags.every((needle) => taskTags.some((item) => item.includes(needle))))
-        return false;
+      if (searchFilter === 'important' && !task.important) return false;
+      if (searchFilter === 'undated' && task.date) return false;
+      if (searchFilter === 'overdue' && (!task.date || task.done || task.date >= today)) return false;
+      if (searchFilter === 'today' && task.date !== today) return false;
+      if (parsed.tags.length) {
+        const matches = (needle) => taskTags.some((item) => item.includes(needle));
+        const tagMatches = searchTagMode === 'any' ? parsed.tags.some(matches) : parsed.tags.every(matches);
+        if (!tagMatches) return false;
+      }
       if (!parsed.text) return true;
       const text = `${task.title || ''}\n${task.note || ''}\n${taskTags.join(' ')}`.toLowerCase();
       return text.includes(parsed.text);
@@ -978,6 +1168,9 @@
     });
     return select;
   }
+
+  let taskTemplates = [];
+  let templateButtonTimer = null;
 
   function buildDayRow(task, options = {}) {
     const isArchived = options.archived === true || task.archived === true;
@@ -1097,6 +1290,32 @@
     }
 
     if (!isArchived) {
+      const dup = document.createElement('button');
+      dup.className = 'dup-btn';
+      dup.type = 'button';
+      dup.title = t('task.duplicate');
+      dup.setAttribute('aria-label', dup.title);
+      dup.addEventListener('click', async () => {
+        dup.disabled = true;
+        const nextOrder = nextOrderFor(task.date);
+        const payload = {
+          title: task.title,
+          date: task.date,
+          time: task.time,
+          note: task.note,
+          recurrence: task.recurrence,
+          recurrenceInterval: task.recurrenceInterval,
+          recurrenceDay: task.recurrenceDay,
+          notify: task.notify !== false,
+          important: !!task.important,
+          tags: [...(task.tags || [])]
+        };
+        if (nextOrder != null) payload.order = nextOrder;
+        await api.addTask(payload);
+        showToast(t('toast.duplicated', { title: task.title }));
+      });
+      li.appendChild(dup);
+
       const edit = document.createElement('button');
       edit.className = 'edit-btn';
       edit.type = 'button';
@@ -1520,6 +1739,8 @@
 
   searchInput.addEventListener('input', () => {
     updateSearchTagMenu();
+    if (searchInput.value.trim()) showSavedSearchMenu();
+    else hideSavedSearchMenu();
     clearTimeout(searchDebounce);
     searchDebounce = setTimeout(() => {
       searchQuery = searchInput.value;
@@ -1528,23 +1749,50 @@
     }, 150);
   });
 
-  searchInput.addEventListener('click', updateSearchTagMenu);
+  searchInput.addEventListener('click', () => {
+    updateSearchTagMenu();
+    showSavedSearchMenu();
+  });
+
+  searchInput.addEventListener('focus', () => {
+    updateSearchTagMenu();
+    showSavedSearchMenu();
+  });
 
   searchInput.addEventListener('keydown', (event) => {
-    if (!searchTagsMenu || searchTagsMenu.hidden || !searchTagOptions.length) return;
+    if (searchTagsMenu && !searchTagsMenu.hidden && searchTagOptions.length) {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        setSearchTagActive(searchTagIndex + 1);
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        setSearchTagActive(searchTagIndex - 1);
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        const tag = searchTagOptions[Math.max(0, searchTagIndex)];
+        if (tag) applySearchTag(tag);
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        hideSearchTagMenu();
+      }
+      return;
+    }
+    if (!savedSearchMenu || savedSearchMenu.hidden) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setSearchTagActive(searchTagIndex + 1);
+      setSavedSearchActive(savedSearchIndex + 1);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      setSearchTagActive(searchTagIndex - 1);
+      setSavedSearchActive(savedSearchIndex < 0 ? savedSearchOptions.length - 1 : savedSearchIndex - 1);
     } else if (event.key === 'Enter') {
-      event.preventDefault();
-      const tag = searchTagOptions[Math.max(0, searchTagIndex)];
-      if (tag) applySearchTag(tag);
+      const item = savedSearchOptions[savedSearchIndex];
+      if (item) {
+        event.preventDefault();
+        applySavedSearch(item);
+      }
     } else if (event.key === 'Escape') {
       event.preventDefault();
-      hideSearchTagMenu();
+      hideSavedSearchMenu();
     }
   });
 
@@ -1552,19 +1800,17 @@
     document.addEventListener('mousedown', (event) => {
       if (searchInputWrap.contains(event.target)) return;
       hideSearchTagMenu();
+      hideSavedSearchMenu();
     });
   }
 
   searchInput.addEventListener('search', () => {
     updateSearchTagMenu();
+    if (searchInput.value.trim()) showSavedSearchMenu();
+    else hideSavedSearchMenu();
     clearTimeout(searchDebounce);
     searchQuery = searchInput.value;
     syncSearchUi();
-    render();
-  });
-
-  searchClear.addEventListener('click', () => {
-    clearSearch();
     render();
   });
 
@@ -1575,6 +1821,50 @@
     syncSearchUi();
     render();
   });
+
+  if (searchTagModeSelect) {
+    searchTagModeSelect.addEventListener('change', () => {
+      searchTagMode = searchTagModeSelect.value === 'any' ? 'any' : 'all';
+      syncSearchUi();
+      render();
+    });
+  }
+
+  if (saveSearchBtn) {
+    saveSearchBtn.addEventListener('mousedown', (event) => event.preventDefault());
+    saveSearchBtn.addEventListener('click', async () => {
+      clearTimeout(searchDebounce);
+      searchQuery = searchInput.value;
+      if (!isSearchActive()) return;
+      syncSearchUi();
+      render();
+      const activeChip = filterChips.querySelector('.filter-chip.active');
+      const name = searchQuery.trim() || (activeChip ? activeChip.textContent.trim() : '') || t('search.title');
+      const payload = {
+        name,
+        query: searchQuery.trim(),
+        filter: searchFilter,
+        tagMode: searchTagMode,
+        activeTag: activeTag || null
+      };
+      saveSearchBtn.disabled = true;
+      try {
+        await api.saveSavedSearch(payload);
+        const updated = await api.getSavedSearches();
+        savedSearches = Array.isArray(updated) ? updated : [];
+        renderSavedSearches();
+        saveSearchBtn.textContent = t('savedSearch.saved');
+      } catch (err) {
+        saveSearchBtn.textContent = t('savedSearch.saveError');
+      } finally {
+        if (saveSearchBtn) saveSearchBtn.disabled = !canSaveCurrentSearch();
+        clearTimeout(savedSearchButtonTimer);
+        savedSearchButtonTimer = setTimeout(() => {
+          if (saveSearchBtn) saveSearchBtn.textContent = t('savedSearch.save');
+        }, 1500);
+      }
+    });
+  }
 
   activeTagChip.addEventListener('click', () => {
     activeTag = null;
@@ -1725,7 +2015,122 @@
       ppPicker.set(dateInput, todayString());
       ppPicker.set(timeInput, '');
       setRepeat('none');
+      if (templateSelect) templateSelect.value = '';
+      if (templateDeleteBtn) templateDeleteBtn.hidden = true;
     }
+  }
+
+  function readTemplateForm() {
+    const noDue = getToggleButton(noDueToggle);
+    const important = getToggleButton(importantToggle) || hasImportantTag();
+    const tags = parseTags(tagsInput.value).filter((tag) => tag.toLowerCase() !== IMPORTANT_TAG);
+    if (important && tags.length < 5) tags.push(IMPORTANT_TAG);
+    return {
+      name: titleInput.value.trim(),
+      title: titleInput.value.trim(),
+      note: noteInput.value.trim(),
+      time: noDue ? null : ppPicker.get(timeInput) || null,
+      recurrence: noDue ? 'none' : repeatInput.value,
+      recurrenceInterval: noDue || repeatInput.value !== 'everyN' ? null : Number(repeatInterval.value),
+      notify: !getToggleButton(noNotifyToggle),
+      important,
+      tags
+    };
+  }
+
+  function applyTemplate(tpl) {
+    if (!tpl) return;
+    titleInput.value = tpl.title || '';
+    noteInput.value = tpl.note || '';
+    growNote();
+    setNoDueUi(false);
+    ppPicker.set(timeInput, tpl.time || '');
+    setNoNotifyUi(tpl.notify === false);
+    tagsInput.value = (tpl.tags || []).filter((tag) => tag.toLowerCase() !== IMPORTANT_TAG).join(', ');
+    setRepeat(tpl.recurrence || 'none', tpl.recurrenceInterval || 2);
+    setImportantUi(!!tpl.important || (tpl.tags || []).some((tag) => tag.toLowerCase() === IMPORTANT_TAG));
+    titleInput.focus();
+  }
+
+  function renderTemplateOptions(selectedId) {
+    if (!templateSelect) return;
+    const current = selectedId !== undefined ? selectedId : templateSelect.value;
+    templateSelect.replaceChildren();
+    const none = document.createElement('option');
+    none.value = '';
+    none.textContent = t('template.none');
+    templateSelect.appendChild(none);
+    for (const tpl of taskTemplates) {
+      const option = document.createElement('option');
+      option.value = tpl.id;
+      option.textContent = tpl.name;
+      templateSelect.appendChild(option);
+    }
+    templateSelect.value = taskTemplates.some((tpl) => tpl.id === current) ? current : '';
+    if (templateDeleteBtn) templateDeleteBtn.hidden = !templateSelect.value;
+  }
+
+  async function loadTemplates() {
+    try {
+      const list = await api.getTemplates();
+      taskTemplates = Array.isArray(list) ? list : [];
+    } catch (err) {
+      taskTemplates = [];
+    }
+    renderTemplateOptions();
+  }
+
+  if (templateSelect) {
+    templateSelect.addEventListener('change', () => {
+      if (templateDeleteBtn) templateDeleteBtn.hidden = !templateSelect.value;
+      const selected = taskTemplates.find((tpl) => tpl.id === templateSelect.value);
+      if (selected) applyTemplate(selected);
+    });
+  }
+
+  if (templateSaveBtn) {
+    templateSaveBtn.addEventListener('click', async () => {
+      const payload = readTemplateForm();
+      if (!payload.title) {
+        titleInput.focus();
+        titleInput.scrollIntoView({ block: 'nearest' });
+        return;
+      }
+      templateSaveBtn.disabled = true;
+      try {
+        const saved = await api.saveTemplate(payload);
+        const updated = await api.getTemplates();
+        taskTemplates = Array.isArray(updated) ? updated : taskTemplates;
+        renderTemplateOptions(saved && saved.id ? saved.id : '');
+        templateSaveBtn.textContent = t('template.saved');
+      } catch (err) {
+        templateSaveBtn.textContent = t('template.saveError');
+      } finally {
+        templateSaveBtn.disabled = false;
+        clearTimeout(templateButtonTimer);
+        templateButtonTimer = setTimeout(() => {
+          if (templateSaveBtn) templateSaveBtn.textContent = t('template.save');
+        }, 1500);
+      }
+    });
+  }
+
+  if (templateDeleteBtn) {
+    templateDeleteBtn.addEventListener('click', async () => {
+      const id = templateSelect ? templateSelect.value : '';
+      if (!id) return;
+      templateDeleteBtn.disabled = true;
+      try {
+        await api.deleteTemplate(id);
+        const updated = await api.getTemplates();
+        taskTemplates = Array.isArray(updated) ? updated : [];
+        renderTemplateOptions('');
+      } catch (err) {
+        // ignore
+      } finally {
+        templateDeleteBtn.disabled = false;
+      }
+    });
   }
 
   cancelEdit.addEventListener('click', () => {
@@ -1827,6 +2232,26 @@
   }
 
   openDataBtn.addEventListener('click', () => api.openDataFolder());
+
+  if (exportSettingsBtn) {
+    exportSettingsBtn.addEventListener('click', async () => {
+      const result = await api.exportSettings();
+      if (result && result.ok) dataHint.textContent = t('settings.exported');
+      else if (result && !result.canceled) dataHint.textContent = t('settings.exportError');
+    });
+  }
+
+  if (importSettingsBtn) {
+    importSettingsBtn.addEventListener('click', async () => {
+      const result = await api.importSettings();
+      if (result && result.ok) {
+        dataHint.textContent = t('settings.imported');
+        setTimeout(() => window.location.reload(), 500);
+      } else if (result && !result.canceled) {
+        dataHint.textContent = t('settings.importError');
+      }
+    });
+  }
 
   function taskRowFromEvent(event) {
     const target = event.target;
@@ -2442,12 +2867,57 @@
   scheduleOverdueTick();
   refresh();
 
+  const THEME_VALUES = ['peach', 'mint', 'sky', 'lavender', 'night', 'mono', 'warm', 'ocean', 'garden'];
+
+  function closeThemeMenu() {
+    if (!themeMenu) return;
+    themeMenu.hidden = true;
+    if (themeSelectBtn) themeSelectBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  function renderThemeMenu() {
+    if (!themeMenu) return;
+    const current = document.documentElement.dataset.theme || 'peach';
+    themeMenu.replaceChildren();
+    for (const value of THEME_VALUES) {
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = `theme-option${value === current ? ' active' : ''}`;
+      option.dataset.theme = value;
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', value === current ? 'true' : 'false');
+      const dot = document.createElement('span');
+      dot.className = 'theme-dot';
+      dot.dataset.theme = value;
+      const label = document.createElement('span');
+      label.textContent = t(`theme.${value}`);
+      option.appendChild(dot);
+      option.appendChild(label);
+      option.addEventListener('click', async () => {
+        const theme = await api.setTheme(value);
+        applyTheme(theme);
+        closeThemeMenu();
+        if (themeSelectBtn) themeSelectBtn.focus();
+      });
+      themeMenu.appendChild(option);
+    }
+  }
+
+  function openThemeMenu() {
+    if (!themeMenu || !themeSelectBtn) return;
+    renderThemeMenu();
+    themeMenu.hidden = false;
+    themeSelectBtn.setAttribute('aria-expanded', 'true');
+    const active = themeMenu.querySelector('.theme-option.active') || themeMenu.querySelector('.theme-option');
+    if (active) active.focus();
+  }
+
   function applyTheme(theme) {
     const value = theme || 'peach';
     document.documentElement.dataset.theme = value;
-    themeGrid.querySelectorAll('.theme-card').forEach((button) => {
-      button.classList.toggle('active', button.dataset.theme === value);
-    });
+    if (themeSelectDot) themeSelectDot.dataset.theme = value;
+    if (themeSelectLabel) themeSelectLabel.textContent = t(`theme.${value}`);
+    renderThemeMenu();
   }
 
   function applyLogo(dataUrl) {
@@ -2838,7 +3308,10 @@
     }
   }
 
+  let lastFocusedBeforeSoundName = null;
+
   function openSoundName(result) {
+    lastFocusedBeforeSoundName = document.activeElement;
     pendingSound = result;
     soundNameInput.value = result.suggestedName || '';
     soundNameHint.textContent = t('sound.nameHint');
@@ -2853,6 +3326,9 @@
     soundNameOverlay.hidden = true;
     pendingSound = null;
     soundNameInput.value = '';
+    const previous = lastFocusedBeforeSoundName;
+    lastFocusedBeforeSoundName = null;
+    if (previous && previous.isConnected && typeof previous.focus === 'function') previous.focus();
   }
 
   async function saveSoundName() {
@@ -2935,6 +3411,22 @@
   soundNameOverlay.addEventListener('click', (event) => {
     if (event.target === soundNameOverlay) closeSoundName();
   });
+  soundNameOverlay.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') return;
+    const focusables = [...soundNameOverlay.querySelectorAll('button, input, [tabindex]:not([tabindex="-1"])')].filter(
+      (element) => !element.hidden && element.offsetParent !== null
+    );
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !soundNameOverlay.hidden) closeSoundName();
   });
@@ -2951,12 +3443,44 @@
     });
   }
 
-  themeGrid.addEventListener('click', async (event) => {
-    const button = event.target.closest('.theme-card');
-    if (!button) return;
-    const theme = await api.setTheme(button.dataset.theme);
-    applyTheme(theme);
-  });
+  if (themeSelectBtn) {
+    themeSelectBtn.addEventListener('click', () => {
+      if (themeMenu && !themeMenu.hidden) closeThemeMenu();
+      else openThemeMenu();
+    });
+    themeSelectBtn.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        openThemeMenu();
+      }
+    });
+  }
+
+  if (themeMenu) {
+    themeMenu.addEventListener('keydown', (event) => {
+      const options = [...themeMenu.querySelectorAll('.theme-option')];
+      if (!options.length) return;
+      const index = options.indexOf(document.activeElement);
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const delta = event.key === 'ArrowDown' ? 1 : -1;
+        const next = options[(index + delta + options.length) % options.length];
+        if (next) next.focus();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        closeThemeMenu();
+        if (themeSelectBtn) themeSelectBtn.focus();
+      }
+    });
+  }
+
+  if (themePicker) {
+    document.addEventListener('mousedown', (event) => {
+      if (!themeMenu || themeMenu.hidden) return;
+      if (themePicker.contains(event.target)) return;
+      closeThemeMenu();
+    });
+  }
 
   languageRow.addEventListener('click', async (event) => {
     const button = event.target.closest('.lang-card');
@@ -2970,6 +3494,7 @@
     settingsBody.hidden = !open;
     settingsToggle.setAttribute('aria-expanded', String(open));
     settingsCard.classList.toggle('open', open);
+    if (!open) closeThemeMenu();
     if (!open && window.ppSound) window.ppSound.stop();
     if (!open) closeSoundName();
   }
@@ -3194,6 +3719,10 @@
     searchQuery = '';
     searchInput.value = '';
     activeTag = null;
+    searchTagMode = 'all';
+    if (searchTagModeSelect) searchTagModeSelect.value = 'all';
+    hideSearchTagMenu();
+    hideSavedSearchMenu();
     syncSearchUi();
     render();
   }
@@ -3318,8 +3847,7 @@
       }
     ];
 
-    for (const button of themeGrid.querySelectorAll('.theme-card')) {
-      const value = button.dataset.theme;
+    for (const value of THEME_VALUES) {
       const name = t(`theme.${value}`);
       commands.push({
         id: `theme-${value}`,
@@ -3845,6 +4373,10 @@
     updateMaxButton(btnMax.classList.contains('restore'));
     cleanupHint.textContent = t('cleanup.hint');
     if (overdueHint) overdueHint.textContent = t('overdue.hint');
+    if (templateSaveBtn) templateSaveBtn.textContent = t('template.save');
+    if (saveSearchBtn) saveSearchBtn.textContent = t('savedSearch.save');
+    renderTemplateOptions();
+    renderSavedSearches();
     syncSearchUi();
     if (lastUpdateState) applyUpdateState(lastUpdateState);
     refresh();
@@ -3861,5 +4393,7 @@
   api.getLogo().then((logo) => applyLogo(logo));
   applyLanguageUi(window.i18n.getLanguage());
   loadHotkeys();
+  loadTemplates();
+  loadSavedSearches();
   growNote();
 })();

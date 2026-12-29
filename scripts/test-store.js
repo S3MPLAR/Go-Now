@@ -60,6 +60,116 @@ store.updateTask(invalidUpdate.id, { date: '2026-02-31', time: '25:61' });
 assert.equal(store.getTask(invalidUpdate.id).date, T, 'invalid date update falls back to today');
 assert.equal(store.getTask(invalidUpdate.id).time, null, 'invalid time update is cleared');
 
+const template = store.saveTemplate({
+  title: 'Template task',
+  note: 'Шаблонная заметка',
+  time: '09:30',
+  recurrence: 'everyN',
+  recurrenceInterval: 4,
+  notify: false,
+  important: true,
+  tags: ['дом']
+});
+assert(/^tpl-/.test(template.id), 'template gets an id');
+assert.equal(template.time, '09:30', 'template keeps valid time');
+assert.equal(template.recurrence, 'everyN', 'template keeps recurrence');
+assert.equal(template.recurrenceInterval, 4, 'template keeps recurrence interval');
+assert.equal(store.listTemplates().length, 1, 'template is listed');
+const updatedTemplate = store.saveTemplate({
+  id: template.id,
+  title: 'Updated template',
+  recurrence: 'daily',
+  time: '10:00'
+});
+assert.equal(updatedTemplate.id, template.id, 'template update keeps id');
+assert.equal(store.listTemplates()[0].title, 'Updated template', 'template update is saved');
+assert.equal(store.listTemplates()[0].name, 'Updated template', 'template name follows title when not set');
+const badTimeTemplate = store.saveTemplate({ title: 'Bad time template', time: '99:99' });
+assert.equal(badTimeTemplate.time, null, 'invalid template time is cleared');
+assert.equal(store.deleteTemplate(badTimeTemplate.id), true, 'template can be deleted');
+assert.equal(store.listTemplates().length, 1, 'deleted template is removed');
+store.deleteTemplate(template.id);
+
+const savedSearch = store.saveSavedSearch({
+  name: 'Важные дома',
+  query: '#дом',
+  filter: 'important',
+  tagMode: 'any',
+  activeTag: 'дом'
+});
+assert(/^srch-/.test(savedSearch.id), 'saved search gets an id');
+assert.equal(store.listSavedSearches().length, 1, 'saved search is listed');
+assert.equal(savedSearch.tagMode, 'any', 'saved search keeps tag mode');
+const updatedSearch = store.saveSavedSearch({
+  id: savedSearch.id,
+  name: 'Обновлённый поиск',
+  query: 'отчёт',
+  filter: 'overdue',
+  tagMode: 'all'
+});
+assert.equal(updatedSearch.id, savedSearch.id, 'saved search update keeps id');
+assert.equal(store.listSavedSearches()[0].name, 'Обновлённый поиск', 'saved search update is saved');
+assert.throws(
+  () => store.saveSavedSearch({ query: '', filter: 'all' }),
+  /search criteria required/,
+  'empty saved search is rejected'
+);
+assert.equal(store.listSavedSearches().length, 1, 'empty saved search did not change list');
+assert.equal(store.deleteSavedSearch(savedSearch.id), true, 'saved search can be deleted');
+assert.equal(store.listSavedSearches().length, 0, 'deleted saved search is removed');
+
+const settingsSnapshot = store.exportSettings();
+const exported = settingsSnapshot;
+assert.equal(exported.theme, store.getSettings().theme, 'export keeps theme');
+assert.equal(Array.isArray(exported.taskTemplates), true, 'export includes templates');
+const imported = store.importSettings({
+  settings: {
+    theme: 'night',
+    language: 'en',
+    fontFamily: 'Segoe UI',
+    widgetOpacity: 70,
+    quickOpacity: 80,
+    overdueHighlight: false,
+    overdueColors: { blue: '#112233' },
+    hiddenTags: ['дом', 'дом', ''],
+    snoozePresets: [5, 25, 5],
+    taskTemplates: [{ id: 'tpl-import', title: 'Imported template', name: 'Imported', tags: ['дом'] }],
+    savedSearches: [{ id: 'srch-import', name: 'Imported search', query: '#дом', filter: 'important', tagMode: 'any' }],
+    hotkey: 'Alt+Shift+Z',
+    quickHotkey: 'Alt+Z',
+    openPlannerOnStart: false,
+    autostart: false,
+    widgetAlwaysOnTop: true,
+    autoCleanupDone: '30',
+    notificationSound: 'bell',
+    notificationVolume: 42,
+    notificationTagSounds: { important: 'bell', 'tag:дом': 'soft' },
+    unknownKey: 'ignored'
+  }
+});
+assert.equal(imported.theme, 'night', 'imported theme is applied');
+assert.equal(store.getSettings().language, 'en', 'imported language is applied');
+assert.equal(store.getSettings().fontFamily, 'Segoe UI', 'imported font is applied');
+assert.equal(store.getSettings().widgetOpacity, 70, 'imported widget opacity is applied');
+assert.equal(store.getSettings().quickOpacity, 80, 'imported quick opacity is applied');
+assert.equal(store.getSettings().overdueHighlight, false, 'imported overdue highlight is applied');
+assert.deepEqual(store.getSettings().hiddenTags, ['дом'], 'imported hidden tags are deduplicated');
+assert.deepEqual(store.getSettings().snoozePresets, [5, 25], 'imported snooze presets are normalized');
+assert.equal(store.listTemplates().length, 1, 'imported templates are applied');
+assert.equal(store.listSavedSearches().length, 1, 'imported saved searches are applied');
+assert.equal(store.getSettings().hotkey, 'Alt+Shift+Z', 'imported hotkey is applied');
+assert.equal(store.getSettings().quickHotkey, 'Alt+Z', 'imported quick hotkey is applied');
+assert.equal(store.getSettings().openPlannerOnStart, false, 'imported startup flag is applied');
+assert.equal(store.getSettings().autostart, false, 'imported autostart flag is applied');
+assert.equal(store.getSettings().widgetAlwaysOnTop, true, 'imported widget top flag is applied');
+assert.equal(store.getSettings().autoCleanupDone, '30', 'imported cleanup setting is applied');
+assert.equal(store.getSettings().notificationSound, 'bell', 'imported sound is applied');
+assert.equal(store.getSettings().notificationVolume, 42, 'imported volume is applied');
+assert.equal(store.getSettings().unknownKey, undefined, 'unknown imported setting is ignored');
+assert.throws(() => store.importSettings(null), /invalid settings/, 'invalid import payload is rejected');
+store.importSettings({ settings: settingsSnapshot });
+assert.equal(store.getSettings().autoCleanupDone, 'never', 'import test settings restored');
+
 const raw = store.getTask(timed.id);
 raw.notifiedFor = 'stamp';
 raw.snoozeUntil = 123;

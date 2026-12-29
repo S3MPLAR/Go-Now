@@ -107,14 +107,17 @@ function clampWidgetSize(width, height, x, y) {
   };
 }
 
-const THEMES = ['peach', 'mint', 'sky', 'lavender', 'night', 'mono'];
+const THEMES = ['peach', 'mint', 'sky', 'lavender', 'night', 'mono', 'warm', 'ocean', 'garden'];
 const THEME_BG = {
   peach: '#fff7f3',
   mint: '#f2fbf7',
   sky: '#f2f7ff',
   lavender: '#f8f5ff',
   night: '#211826',
-  mono: '#0f0f0f'
+  mono: '#0f0f0f',
+  warm: '#f5f1ea',
+  ocean: '#0f1b2d',
+  garden: '#f2f5ef'
 };
 
 const LANGUAGES = ['ru', 'en'];
@@ -142,6 +145,10 @@ const MAIN_STRINGS = {
     fatalRestart: 'Перезапустить',
     fatalQuit: 'Закрыть',
     exportTitle: 'Экспорт задач',
+    settingsExportTitle: 'Экспорт настроек',
+    settingsImportTitle: 'Импорт настроек',
+    settingsImportConfirm: 'Заменить текущие настройки данными из файла? Задачи не изменятся.',
+    settingsImportConfirmButton: 'Импортировать',
     importTitle: 'Импорт задач',
     importConfirm: 'Заменить текущий список задач данными из файла?',
     importModeMessage: 'Заменить текущий список задач или добавить задачи из файла?',
@@ -180,6 +187,10 @@ const MAIN_STRINGS = {
     fatalRestart: 'Restart',
     fatalQuit: 'Quit',
     exportTitle: 'Export tasks',
+    settingsExportTitle: 'Export settings',
+    settingsImportTitle: 'Import settings',
+    settingsImportConfirm: 'Replace current settings with the file contents? Tasks will not change.',
+    settingsImportConfirmButton: 'Import',
     importTitle: 'Import tasks',
     importConfirm: 'Replace the current task list with the file contents?',
     importModeMessage: 'Replace the current task list or add tasks from the file?',
@@ -3413,6 +3424,70 @@ function registerIpc() {
 
   ipcMain.handle('data:open-folder', () => shell.openPath(app.getPath('userData')));
 
+  ipcMain.handle('settings:export', async () => {
+    const result = await showPlannerDialog('showSaveDialog', {
+      title: tr('settingsExportTitle'),
+      defaultPath: path.join(app.getPath('documents'), `gonow-settings-${localDateString()}.json`),
+      filters: [{ name: 'JSON', extensions: ['json'] }]
+    });
+    if (result.canceled || !result.filePath) return { canceled: true };
+    try {
+      const payload = {
+        app: 'gonow',
+        kind: 'settings',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        settings: store.exportSettings()
+      };
+      await fs.promises.writeFile(result.filePath, JSON.stringify(payload, null, 2), 'utf8');
+      return { ok: true, filePath: result.filePath };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('settings:import', async () => {
+    const confirm = await showPlannerDialog('showMessageBox', {
+      type: 'question',
+      buttons: [tr('settingsImportConfirmButton'), tr('cancel')],
+      defaultId: 0,
+      cancelId: 1,
+      message: tr('settingsImportConfirm')
+    });
+    if (confirm.response !== 0) return { canceled: true };
+    const result = await showPlannerDialog('showOpenDialog', {
+      title: tr('settingsImportTitle'),
+      properties: ['openFile'],
+      filters: [{ name: 'JSON', extensions: ['json'] }]
+    });
+    if (result.canceled || !result.filePaths.length) return { canceled: true };
+    try {
+      const raw = JSON.parse(await fs.promises.readFile(result.filePaths[0], 'utf8'));
+      const previousHotkeys = {
+        hotkey: store.getSettings().hotkey ?? DEFAULT_HOTKEY,
+        quickHotkey: store.getSettings().quickHotkey ?? DEFAULT_QUICK_HOTKEY
+      };
+      const saved = store.importSettings(raw);
+      const applied = applyHotkeys(saved.hotkey ?? DEFAULT_HOTKEY, saved.quickHotkey ?? DEFAULT_QUICK_HOTKEY);
+      if (!SMOKE && (!applied.planner || !applied.quick)) {
+        store.setSettings(previousHotkeys);
+        applyHotkeys(previousHotkeys.hotkey, previousHotkeys.quickHotkey);
+      }
+      applyAutostart(store.getSettings().autostart !== false);
+      const theme = currentTheme();
+      broadcastTheme(theme);
+      if (plannerWin && !plannerWin.isDestroyed()) plannerWin.setBackgroundColor(THEME_BG[theme]);
+      const language = currentLanguage();
+      broadcastLanguage(language);
+      refreshTrayMenu();
+      applyWindowOpacity();
+      broadcastAppearance(appearancePayload());
+      return { ok: true, filePath: result.filePaths[0] };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
   ipcMain.handle('cleanup:get', () => store.getSettings().autoCleanupDone || 'never');
 
   ipcMain.handle('snooze:get', () => [...(store.getSettings().snoozePresets || [])]);
@@ -3421,6 +3496,18 @@ function registerIpc() {
     store.setSettings({ snoozePresets: presets });
     return [...(store.getSettings().snoozePresets || [])];
   });
+
+  ipcMain.handle('templates:get', () => store.listTemplates());
+
+  ipcMain.handle('templates:save', (_event, payload) => store.saveTemplate(payload || {}));
+
+  ipcMain.handle('templates:delete', (_event, id) => store.deleteTemplate(String(id || '')));
+
+  ipcMain.handle('saved-searches:get', () => store.listSavedSearches());
+
+  ipcMain.handle('saved-searches:save', (_event, payload) => store.saveSavedSearch(payload || {}));
+
+  ipcMain.handle('saved-searches:delete', (_event, id) => store.deleteSavedSearch(String(id || '')));
 
   ipcMain.handle('overdue:get', () => overdueSettingsPayload());
 

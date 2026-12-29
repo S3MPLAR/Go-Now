@@ -103,9 +103,28 @@
               aria-label="Поиск"
               hidden
             ></div>
+            <div class="saved-search-menu" id="savedSearchMenu" hidden>
+              <div
+                class="saved-search-list"
+                id="savedSearchList"
+                role="listbox"
+                data-i18n-aria-label="savedSearch.label"
+                aria-label="Сохранённые поиски"
+              ></div>
+            </div>
           </div>
-          <button type="button" class="pixel-btn ghost small" id="searchClear" data-i18n="search.clear" hidden>
-            СБРОС
+          <select
+            id="searchTagMode"
+            class="search-mode-select"
+            data-i18n-aria-label="search.tagMode"
+            aria-label="Совпадение тегов"
+            hidden
+          >
+            <option value="all" data-i18n="search.tagAll">Все теги</option>
+            <option value="any" data-i18n="search.tagAny">Любой тег</option>
+          </select>
+          <button type="button" class="pixel-btn ghost small" id="saveSearchBtn" data-i18n="savedSearch.save" hidden>
+            СОХРАНИТЬ ПОИСК
           </button>
           <button type="button" class="pixel-btn ghost small" id="bulkToggle" data-i18n="bulk.toggle">МАССОВО</button>
         </div>
@@ -114,6 +133,12 @@
           <button type="button" class="filter-chip" data-filter="active" data-i18n="filter.active">АКТИВНЫЕ</button>
           <button type="button" class="filter-chip" data-filter="done" data-i18n="filter.done">ВЫПОЛНЕННЫЕ</button>
           <button type="button" class="filter-chip" data-filter="archived" data-i18n="filter.archived">АРХИВ</button>
+          <button type="button" class="filter-chip" data-filter="important" data-i18n="filter.important">ВАЖНЫЕ</button>
+          <button type="button" class="filter-chip" data-filter="undated" data-i18n="filter.undated">БЕЗ ДАТЫ</button>
+          <button type="button" class="filter-chip" data-filter="overdue" data-i18n="filter.overdue">
+            ПРОСРОЧЕННЫЕ
+          </button>
+          <button type="button" class="filter-chip" data-filter="today" data-i18n="filter.today">СЕГОДНЯ</button>
           <button type="button" class="tag-chip filter-tag" id="activeTagChip" hidden></button>
         </div>
         <div class="bulk-bar" id="bulkBar" hidden>
@@ -192,6 +217,28 @@
         <section class="card add-card">
           <h3 class="card-title" id="addCardTitle" data-i18n="add.title">НОВОЕ ДЕЛО</h3>
           <form id="addForm" class="add-form">
+            <div class="template-row">
+              <select
+                id="templateSelect"
+                class="template-select"
+                data-i18n-aria-label="template.label"
+                aria-label="Шаблон задачи"
+              >
+                <option value="" data-i18n="template.none">Без шаблона</option>
+              </select>
+              <button type="button" class="pixel-btn ghost small" id="templateSaveBtn" data-i18n="template.save">
+                Сохранить шаблон
+              </button>
+              <button
+                type="button"
+                class="pixel-btn ghost small"
+                id="templateDeleteBtn"
+                data-i18n="template.delete"
+                hidden
+              >
+                Удалить шаблон
+              </button>
+            </div>
             <div class="field">
               <label for="titleInput" data-i18n="field.task">Задача</label>
               <input
@@ -400,26 +447,20 @@
           </button>
           <div class="settings-body" id="settingsBody" hidden>
             <div class="field">
-              <label data-i18n="field.theme">Цветовая тема</label>
-              <div class="theme-grid" id="themeGrid">
-                <button type="button" class="theme-card" data-theme="peach">
-                  <span class="theme-dot"></span><span data-i18n="theme.peach">Персик</span>
+              <label data-i18n="field.theme">Тема</label>
+              <div class="theme-picker" id="themePicker">
+                <button
+                  type="button"
+                  class="theme-select-btn repeat-btn"
+                  id="themeSelectBtn"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  data-i18n-aria-label="field.theme"
+                >
+                  <span class="theme-dot" id="themeSelectDot" data-theme="peach"></span>
+                  <span id="themeSelectLabel">Персик</span>
                 </button>
-                <button type="button" class="theme-card" data-theme="mint">
-                  <span class="theme-dot"></span><span data-i18n="theme.mint">Мята</span>
-                </button>
-                <button type="button" class="theme-card" data-theme="sky">
-                  <span class="theme-dot"></span><span data-i18n="theme.sky">Небо</span>
-                </button>
-                <button type="button" class="theme-card" data-theme="lavender">
-                  <span class="theme-dot"></span><span data-i18n="theme.lavender">Лаванда</span>
-                </button>
-                <button type="button" class="theme-card" data-theme="night">
-                  <span class="theme-dot"></span><span data-i18n="theme.night">Ночь</span>
-                </button>
-                <button type="button" class="theme-card" data-theme="mono">
-                  <span class="theme-dot"></span><span data-i18n="theme.mono">Монохром</span>
-                </button>
+                <div class="theme-menu" id="themeMenu" role="listbox" data-i18n-aria-label="field.theme" hidden></div>
               </div>
             </div>
             <div class="field">
@@ -612,6 +653,14 @@
                 </button>
                 <button type="button" class="pixel-btn ghost small" id="openDataBtn" data-i18n="data.openFolder">
                   ПАПКА
+                </button>
+              </div>
+              <div class="hotkey-row data-row">
+                <button type="button" class="pixel-btn ghost small" id="exportSettingsBtn" data-i18n="settings.export">
+                  ЭКСПОРТ НАСТРОЕК
+                </button>
+                <button type="button" class="pixel-btn ghost small" id="importSettingsBtn" data-i18n="settings.import">
+                  ИМПОРТ НАСТРОЕК
                 </button>
               </div>
               <div class="hotkey-row data-row">

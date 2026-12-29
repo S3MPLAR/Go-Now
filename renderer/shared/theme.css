@@ -152,6 +152,51 @@ html[data-theme='lavender'] {
   --shadow: rgba(90, 63, 178, 0.26);
 }
 
+html[data-theme='warm'] {
+  --bg: #f5f1ea;
+  --panel: #fffdf8;
+  --peach: #e9dfd3;
+  --peach-deep: #dccab9;
+  --pink: #e0a38a;
+  --pink-deep: #d17d5e;
+  --rose: #c86b4a;
+  --rose-dark: #984c32;
+  --ink: #2e2a27;
+  --ink-soft: #6f665e;
+  --shadow: rgba(152, 76, 50, 0.25);
+}
+
+html[data-theme='garden'] {
+  --bg: #f2f5ef;
+  --panel: #ffffff;
+  --peach: #e1eadb;
+  --peach-deep: #ccdbbf;
+  --pink: #ead098;
+  --pink-deep: #dfb35c;
+  --rose: #d9a441;
+  --rose-dark: #8c651c;
+  --ink: #1f3a2e;
+  --ink-soft: #60796b;
+  --shadow: rgba(31, 58, 46, 0.25);
+}
+
+html[data-theme='ocean'] {
+  color-scheme: dark;
+  --bg: #0f1b2d;
+  --panel: #172a42;
+  --peach: #1d324b;
+  --peach-deep: #294563;
+  --pink: #3fa9c9;
+  --pink-deep: #5cc0dc;
+  --rose: #3fa9c9;
+  --rose-dark: #83d7eb;
+  --ink: #e8eef5;
+  --ink-soft: #9fb4c9;
+  --line: #08111f;
+  --on-accent: #0f1b2d;
+  --shadow: rgba(0, 0, 0, 0.55);
+}
+
 html[data-theme='night'] {
   color-scheme: dark;
   --bg: #211826;
