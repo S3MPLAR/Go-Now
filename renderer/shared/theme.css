@@ -51,8 +51,11 @@
   --line: var(--ink);
   --on-accent: var(--ink);
   --shadow: rgba(185, 62, 104, 0.28);
-  --motion-fast: 80ms;
-  --motion-base: 140ms;
+  --motion-press: 60ms;
+  --motion-fast: 100ms;
+  --motion-base: 180ms;
+  --motion-slow: 240ms;
+  --motion-exit: 120ms;
   --ease-pixel: steps(4, end);
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -490,6 +493,26 @@ button:focus-visible,
 .day-item:focus {
   outline: 3px solid var(--rose);
   outline-offset: 2px;
+}
+
+html[data-motion='off'] *,
+html[data-motion='off'] *::before,
+html[data-motion='off'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-motion='minimal'] {
+  --motion-fast: 70ms;
+  --motion-base: 100ms;
+  --motion-slow: 120ms;
+}
+
+html[data-motion='minimal'] .pixel-spark,
+html[data-motion='minimal'] .paper-plane {
+  display: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

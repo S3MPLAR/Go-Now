@@ -1196,6 +1196,92 @@ body.bulk-dragging * {
   width: auto;
 }
 
+.data-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.data-group {
+  border: 2px solid var(--line);
+  background: var(--panel);
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+
+.data-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 12px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+}
+
+.data-group-toggle:hover {
+  background: var(--peach);
+}
+
+.data-group-toggle:focus-visible {
+  outline: 2px solid var(--rose-dark);
+  outline-offset: -2px;
+}
+
+.data-group-plus {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  color: var(--rose-dark);
+}
+
+.data-group-plus::before,
+.data-group-plus::after {
+  content: '';
+  position: absolute;
+  background: currentColor;
+}
+
+.data-group-plus::before {
+  left: 0;
+  top: 4px;
+  width: 10px;
+  height: 2px;
+}
+
+.data-group-plus::after {
+  left: 4px;
+  top: 0;
+  width: 2px;
+  height: 10px;
+  transition: transform var(--motion-base) var(--ease-pixel);
+}
+
+.data-group-toggle[aria-expanded='true'] .data-group-plus::after {
+  transform: scaleY(0);
+}
+
+.data-group-body {
+  padding: 0 9px 9px;
+  border-top: 1px dashed var(--peach-deep);
+}
+
+.data-group-body[hidden] {
+  display: none;
+}
+
+.data-group-body .data-row {
+  margin: 8px 0 0;
+}
+
 .opacity-row {
   display: flex;
   align-items: center;
@@ -1898,7 +1984,8 @@ body.bulk-dragging * {
   transition: transform var(--motion-base) var(--ease-pixel);
 }
 
-.settings-card.open .settings-plus::after {
+.settings-card.open .settings-plus::after,
+.stats-card.open .settings-plus::after {
   transform: scaleY(0);
 }
 
@@ -1910,7 +1997,7 @@ body.bulk-dragging * {
 }
 
 .settings-body:not([hidden]) {
-  animation: panel-in var(--motion-base) var(--ease-pixel) both;
+  animation: panel-in 90ms var(--ease-out) both;
 }
 
 .settings-body .check-line {
@@ -2770,4 +2857,288 @@ body.bulk-dragging * {
 .search-mode-select:focus-visible {
   outline: 2px solid var(--rose-dark);
   outline-offset: 2px;
+}
+
+/* Motion system */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--motion-slow);
+  animation-timing-function: var(--ease-out);
+}
+
+.settings-body,
+.data-group-body,
+.mcp-client-body {
+  overflow: hidden;
+}
+
+.palette-overlay.is-closing,
+.mcp-overlay.is-closing,
+.sound-overlay.is-closing {
+  animation: overlay-out var(--motion-exit) var(--ease-out) both !important;
+}
+
+@keyframes overlay-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.palette-overlay.is-closing .palette-modal,
+.mcp-overlay.is-closing .mcp-modal,
+.sound-overlay.is-closing .sound-modal {
+  animation: modal-out var(--motion-exit) var(--ease-out) both !important;
+}
+
+@keyframes modal-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+
+.palette-item {
+  animation: palette-item-in 150ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 8ms);
+  transition: background-color var(--motion-fast) linear;
+}
+
+@keyframes palette-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.filter-chip,
+.view-tab,
+.tag-chip,
+.pixel-btn,
+.theme-option,
+.lang-card,
+.snooze-preset-btn {
+  transition:
+    background-color var(--motion-fast) linear,
+    color var(--motion-fast) linear,
+    border-color var(--motion-fast) linear,
+    box-shadow var(--motion-faster, 80ms) linear,
+    transform var(--motion-press) var(--ease-out);
+}
+
+.day-item,
+.week-task {
+  transition:
+    transform var(--motion-base) var(--ease-out),
+    box-shadow var(--motion-fast) linear,
+    background-color var(--motion-base) ease,
+    border-color var(--motion-base) ease,
+    opacity var(--motion-base) ease;
+}
+
+.day-item.dragging,
+.week-task.dragging {
+  opacity: 0.85;
+  transform: scale(1.02);
+  box-shadow: 6px 6px 0 var(--shadow);
+  z-index: 2;
+}
+
+.task-new {
+  animation: task-new 520ms var(--ease-out) both;
+}
+
+@keyframes task-new {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(0);
+    background-color: var(--pink);
+  }
+  100% {
+    background-color: var(--bg);
+  }
+}
+
+.task-completing {
+  animation: task-completing 180ms var(--ease-out) both;
+  pointer-events: none;
+}
+
+@keyframes task-completing {
+  50% {
+    transform: scale(0.985);
+    background-color: var(--pink);
+  }
+  100% {
+    opacity: 0.2;
+    transform: translateY(4px) scale(0.97);
+  }
+}
+
+.overdue-pulse {
+  animation: overdue-pulse 700ms var(--ease-out) 1 both;
+}
+
+@keyframes overdue-pulse {
+  0%,
+  100% {
+    box-shadow: 3px 3px 0 var(--shadow);
+  }
+  35% {
+    box-shadow:
+      3px 3px 0 var(--shadow),
+      0 0 0 3px color-mix(in srgb, var(--overdue-color, #d97706) 55%, transparent);
+  }
+}
+
+.pixel-spark {
+  position: fixed;
+  width: 6px;
+  height: 6px;
+  background: var(--pink-deep);
+  border: 1px solid var(--line);
+  pointer-events: none;
+  z-index: 10000;
+  animation: pixel-spark 420ms var(--ease-out) both;
+}
+
+@keyframes pixel-spark {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.4) rotate(90deg);
+  }
+}
+
+.paper-plane {
+  position: fixed;
+  width: 0;
+  height: 0;
+  border-left: 10px solid var(--rose);
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+  pointer-events: none;
+  z-index: 10000;
+  animation: paper-plane 420ms var(--ease-out) both;
+}
+
+@keyframes paper-plane {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(130px, -90px) rotate(-18deg) scale(0.6);
+  }
+}
+
+.day-view-motion,
+.week-view-motion,
+.month-view-motion,
+.search-view-motion {
+  animation: view-in-next var(--motion-slow) var(--ease-out) both;
+}
+
+.view-in-prev {
+  animation-name: view-in-prev;
+}
+
+@keyframes view-in-next {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+}
+
+@keyframes view-in-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+}
+
+.stats-bar-fill {
+  transform-origin: bottom;
+  animation: bar-grow 280ms var(--ease-out) both;
+  animation-delay: calc(var(--bar-i, 0) * 24ms);
+}
+
+@keyframes bar-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.stat-value.stat-pop {
+  animation: stat-pop 300ms var(--ease-pixel) 1 both;
+}
+
+@keyframes stat-pop {
+  50% {
+    transform: scale(1.18);
+  }
+}
+
+.toast {
+  overflow: hidden;
+  padding-bottom: 10px;
+}
+
+.toast-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  width: 100%;
+  background: var(--rose);
+  transform-origin: left;
+  animation: toast-countdown 3s linear forwards;
+  animation-play-state: paused;
+}
+
+.toast:not([hidden]) .toast-progress {
+  animation-play-state: running;
+}
+
+.toast:hover .toast-progress {
+  animation-play-state: paused;
+}
+
+@keyframes toast-countdown {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.toast-update {
+  animation: toast-update 160ms var(--ease-out) both;
+}
+
+@keyframes toast-update {
+  50% {
+    transform: translateX(-50%) translateY(-3px) scale(1.015);
+  }
+}
+
+.bulk-bar:not([hidden]) {
+  animation: bulk-bar-in var(--motion-base) var(--ease-out) both;
+}
+
+@keyframes bulk-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+input[type='checkbox'],
+.pixel-check {
+  transition: transform var(--motion-press) var(--ease-out);
 }

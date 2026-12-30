@@ -91,14 +91,8 @@
   }
 
   function animateOut(callback) {
-    if (!card) {
-      callback();
-      return;
-    }
-    card.classList.remove('entering');
-    void card.offsetWidth;
-    card.classList.add('leaving');
-    setTimeout(callback, 170);
+    if (card) card.classList.remove('entering', 'leaving');
+    callback();
   }
 
   function act(action, options) {
@@ -224,7 +218,9 @@
     }
   }
 
-  document.getElementById('rmOpen').addEventListener('click', () => api.openPlanner());
+  document
+    .getElementById('rmOpen')
+    .addEventListener('click', () => api.openPlanner(currentTask ? currentTask.id : null));
   document.getElementById('btnDone').addEventListener('click', () => act('done'));
   if (btnSnooze) {
     btnSnooze.addEventListener('click', () => {
@@ -265,7 +261,7 @@
     card.addEventListener('dblclick', (event) => {
       if (acting) return;
       if (event.target.closest('button, a, input, label')) return;
-      api.openPlanner();
+      api.openPlanner(currentTask ? currentTask.id : null);
     });
   }
   api.onReminderShow((task) => {

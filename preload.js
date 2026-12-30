@@ -15,7 +15,7 @@ contextBridge.exposeInMainWorld('api', {
   updateTask: (id, patch) => ipcRenderer.invoke('tasks:update', { id, patch }),
   toggleTask: (id, done) => ipcRenderer.invoke('tasks:toggle', { id, done }),
   removeTask: (id) => ipcRenderer.invoke('tasks:delete', id),
-  openPlanner: () => ipcRenderer.invoke('planner:open'),
+  openPlanner: (taskId) => ipcRenderer.invoke('planner:open', taskId || null),
   hideQuick: () => ipcRenderer.invoke('quick:hide'),
   onQuickShow: (callback) => {
     ipcRenderer.on('quick:show', () => callback());
@@ -111,5 +111,10 @@ contextBridge.exposeInMainWorld('api', {
   },
   onReminderShow: (callback) => {
     ipcRenderer.on('reminder:show', (_event, task) => callback(task));
+  },
+  onEditTask: (callback) => {
+    const handler = (_event, taskId) => callback(taskId);
+    ipcRenderer.on('planner:edit-task', handler);
+    return () => ipcRenderer.removeListener('planner:edit-task', handler);
   }
 });

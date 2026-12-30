@@ -474,7 +474,7 @@
                 autocomplete="off"
                 spellcheck="false"
               />
-              <p class="hint" data-i18n="font.hint">Название шрифта из системы. Пусто — стандартный шрифт Go, Now!.</p>
+              <p class="hint" data-i18n="font.hint">Шрифт меняется в полях заметки</p>
             </div>
             <div class="field">
               <label data-i18n="field.opacity">Прозрачность окон</label>
@@ -496,6 +496,15 @@
               </div>
             </div>
             <div class="field">
+              <label for="motionMode" data-i18n="field.motion">Анимации</label>
+              <select id="motionMode">
+                <option value="system" data-i18n="motion.system">Как в системе</option>
+                <option value="minimal" data-i18n="motion.minimal">Минимальные</option>
+                <option value="off" data-i18n="motion.off">Выключены</option>
+              </select>
+              <p class="hint" data-i18n="motion.hint">Насыщенность движения интерфейса.</p>
+            </div>
+            <div class="field">
               <label data-i18n="field.language">Язык</label>
               <div class="language-row" id="languageRow">
                 <button type="button" class="lang-card active" data-language="ru" title="Русский">РУС</button>
@@ -515,7 +524,7 @@
                   </button>
                 </div>
               </div>
-              <p class="hint" id="logoHint" data-i18n="logo.hint">PNG, JPG или WebP. Показывается в шапке планера.</p>
+              <p class="hint" id="logoHint" data-i18n="logo.hint">Форматы: PNG, JPG, WebP</p>
             </div>
             <div class="field">
               <label data-i18n="field.sound">Звук уведомления</label>
@@ -561,7 +570,7 @@
                 />
                 <span class="sound-volume-value" id="soundVolumeValue">80%</span>
               </div>
-              <p class="hint" id="soundHint" data-i18n="sound.hint">MP3, WAV, OGG или M4A, до 5 МБ.</p>
+              <p class="hint" id="soundHint" data-i18n="sound.hint">MP3, WAV, OGG, M4A — до 5 МБ</p>
             </div>
             <div class="field">
               <label data-i18n="field.tagSounds">Звуки по тегам</label>
@@ -596,9 +605,7 @@
                 СОХРАНИТЬ
               </button>
               <div class="tag-sound-list" id="tagSoundList"></div>
-              <p class="hint" id="tagSoundHint" data-i18n="tagSound.hint">
-                Приоритет: Важное → первый подходящий тег → общий звук.
-              </p>
+              <p class="hint" id="tagSoundHint" data-i18n="tagSound.hint">Приоритет: Важное → тег → общий звук.</p>
             </div>
             <div class="field">
               <label data-i18n="field.hotkeys">Горячие клавиши</label>
@@ -611,7 +618,7 @@
                   </button>
                 </div>
                 <p class="hint" id="hotkeyHint" data-i18n="hotkey.hint">
-                  Например, Ctrl+Shift+G. Работает, пока приложение запущено.
+                  Клик — изменить, Esc — отмена. Только при запущенном приложении.
                 </p>
               </div>
               <div class="hotkey-item">
@@ -623,7 +630,7 @@
                   </button>
                 </div>
                 <p class="hint" id="quickHotkeyHint" data-i18n="hotkey.quickHint">
-                  Например, Ctrl+Alt+Space. Работает, пока приложение запущено.
+                  Клик — изменить, Esc — отмена. Только при запущенном приложении.
                 </p>
               </div>
             </div>
@@ -637,47 +644,100 @@
               <span data-i18n="settings.openPlanner">Открывать планер при запуске</span>
             </label>
             <button class="pixel-btn ghost small" id="pinBtn" data-i18n="pin.button">ЗАКРЕПИТЬ ВИДЖЕТ НА СТОЛЕ</button>
-            <p class="hint" id="pinHint" data-i18n="pin.hint">Виджет живёт на рабочем столе за иконками.</p>
+            <p class="hint" id="pinHint" data-i18n="pin.hint">Виджет за иконками рабочего стола.</p>
             <label class="check-line" id="widgetOnTopLine" hidden>
               <input type="checkbox" id="widgetOnTopToggle" class="pixel-check" />
               <span data-i18n="widget.onTop">Поверх окон</span>
             </label>
             <div class="field data-field">
               <label data-i18n="field.data">Данные</label>
-              <div class="hotkey-row data-row">
-                <button type="button" class="pixel-btn ghost small" id="exportBtn" data-i18n="data.export">
-                  ЭКСПОРТ
-                </button>
-                <button type="button" class="pixel-btn ghost small" id="importBtn" data-i18n="data.import">
-                  ИМПОРТ
-                </button>
-                <button type="button" class="pixel-btn ghost small" id="openDataBtn" data-i18n="data.openFolder">
-                  ПАПКА
-                </button>
+              <div class="data-groups">
+                <div class="data-group">
+                  <button
+                    type="button"
+                    class="data-group-toggle"
+                    id="dataTasksToggle"
+                    aria-expanded="false"
+                    aria-controls="dataTasksBody"
+                  >
+                    <span class="data-group-plus" aria-hidden="true"></span>
+                    <span data-i18n="data.groupTasks">Данные из задач</span>
+                  </button>
+                  <div class="data-group-body" id="dataTasksBody" hidden>
+                    <div class="hotkey-row data-row">
+                      <button type="button" class="pixel-btn ghost small" id="exportBtn" data-i18n="data.export">
+                        ЭКСПОРТ
+                      </button>
+                      <button type="button" class="pixel-btn ghost small" id="importBtn" data-i18n="data.import">
+                        ИМПОРТ
+                      </button>
+                      <button type="button" class="pixel-btn ghost small" id="exportCsvBtn" data-i18n="data.exportCsv">
+                        CSV
+                      </button>
+                      <button type="button" class="pixel-btn ghost small" id="exportMdBtn" data-i18n="data.exportMd">
+                        MD
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="data-group">
+                  <button
+                    type="button"
+                    class="data-group-toggle"
+                    id="dataSettingsToggle"
+                    aria-expanded="false"
+                    aria-controls="dataSettingsBody"
+                  >
+                    <span class="data-group-plus" aria-hidden="true"></span>
+                    <span data-i18n="data.groupSettings">Данные из настроек</span>
+                  </button>
+                  <div class="data-group-body" id="dataSettingsBody" hidden>
+                    <div class="hotkey-row data-row">
+                      <button
+                        type="button"
+                        class="pixel-btn ghost small"
+                        id="exportSettingsBtn"
+                        data-i18n="settings.export"
+                      >
+                        ЭКСПОРТ НАСТРОЕК
+                      </button>
+                      <button
+                        type="button"
+                        class="pixel-btn ghost small"
+                        id="importSettingsBtn"
+                        data-i18n="settings.import"
+                      >
+                        ИМПОРТ НАСТРОЕК
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="data-group">
+                  <button
+                    type="button"
+                    class="data-group-toggle"
+                    id="dataCalendarToggle"
+                    aria-expanded="false"
+                    aria-controls="dataCalendarBody"
+                  >
+                    <span class="data-group-plus" aria-hidden="true"></span>
+                    <span data-i18n="data.groupCalendar">Данные из/для календарей</span>
+                  </button>
+                  <div class="data-group-body" id="dataCalendarBody" hidden>
+                    <div class="hotkey-row data-row">
+                      <button type="button" class="pixel-btn ghost small" id="exportIcsBtn" data-i18n="data.exportIcs">
+                        ЭКСПОРТ ICS
+                      </button>
+                      <button type="button" class="pixel-btn ghost small" id="importIcsBtn" data-i18n="data.importIcs">
+                        ИМПОРТ ICS
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div class="hotkey-row data-row">
-                <button type="button" class="pixel-btn ghost small" id="exportSettingsBtn" data-i18n="settings.export">
-                  ЭКСПОРТ НАСТРОЕК
-                </button>
-                <button type="button" class="pixel-btn ghost small" id="importSettingsBtn" data-i18n="settings.import">
-                  ИМПОРТ НАСТРОЕК
-                </button>
-              </div>
-              <div class="hotkey-row data-row">
-                <button type="button" class="pixel-btn ghost small" id="exportIcsBtn" data-i18n="data.exportIcs">
-                  ICS
-                </button>
-                <button type="button" class="pixel-btn ghost small" id="importIcsBtn" data-i18n="data.importIcs">
-                  ИМПОРТ ICS
-                </button>
-                <button type="button" class="pixel-btn ghost small" id="exportCsvBtn" data-i18n="data.exportCsv">
-                  CSV
-                </button>
-                <button type="button" class="pixel-btn ghost small" id="exportMdBtn" data-i18n="data.exportMd">
-                  MD
-                </button>
-              </div>
-              <p class="hint" id="dataHint" data-i18n="data.hint">Экспорт и импорт задач: JSON, ICS, CSV, MD.</p>
+              <p class="hint" id="dataHint" data-i18n="data.hint">
+                Резервные копии, перенос и экспорт. Форматы: JSON, ICS, CSV, MD.
+              </p>
             </div>
             <div class="field">
               <label for="cleanupSelect" data-i18n="field.cleanup">Архивация выполненных</label>
@@ -686,9 +746,7 @@
                 <option value="30" data-i18n="cleanup.30">Архивировать старше 30 дней</option>
                 <option value="90" data-i18n="cleanup.90">Архивировать старше 90 дней</option>
               </select>
-              <p class="hint" id="cleanupHint" data-i18n="cleanup.hint">
-                Выполненные задачи старше срока переносятся в архив. Удалить их можно в архиве.
-              </p>
+              <p class="hint" id="cleanupHint" data-i18n="cleanup.hint">Выполненные старше срока уходят в архив.</p>
             </div>
             <div class="overdue-settings" id="overdueSettings">
               <label class="overdue-settings-title" data-i18n="field.overdue">Просроченные задачи</label>
@@ -744,7 +802,7 @@
                 </button>
               </div>
               <p class="hint" data-i18n="snooze.presetsHint">
-                Кнопки в окне напоминания. Нажмите на кнопку, чтобы изменить время. Первая — по умолчанию.
+                Кнопки напоминания. Клик — изменить; первая — по умолчанию.
               </p>
             </div>
             <div class="field">
@@ -752,14 +810,14 @@
               <button type="button" class="pixel-btn ghost small" id="mcpBtn" data-i18n="mcp.button">
                 ПОДКЛЮЧИТЬ MCP
               </button>
-              <p class="hint" data-i18n="mcp.short">Дайте агенту доступ к вашим задачам.</p>
+              <p class="hint" data-i18n="mcp.short">Доступ к задачам для AI-агента.</p>
             </div>
             <div class="field">
               <label data-i18n="field.updates">Обновления</label>
               <button type="button" class="pixel-btn ghost small" id="updateBtn" data-i18n="update.button">
                 ПРОВЕРИТЬ ОБНОВЛЕНИЯ
               </button>
-              <p class="hint" id="updateHint" data-i18n="update.hint">Проверка обновлений на GitHub.</p>
+              <p class="hint" id="updateHint" data-i18n="update.hint">Проверка обновлений</p>
             </div>
             <p class="hint app-version" id="appVersion"></p>
           </div>
@@ -768,6 +826,7 @@
     </div>
 
     <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+      <span class="toast-progress" id="toastProgress" aria-hidden="true"></span>
       <span class="toast-text" id="toastText"></span>
       <button type="button" class="pixel-btn small" id="toastUndo" data-i18n="toast.undo">ОТМЕНИТЬ</button>
     </div>
@@ -783,7 +842,7 @@
           spellcheck="false"
           data-i18n-placeholder="sound.namePlaceholder"
         />
-        <p class="hint" id="soundNameHint" data-i18n="sound.nameHint">Так звук будет называться в списке.</p>
+        <p class="hint" id="soundNameHint" data-i18n="sound.nameHint">Название в списке, до 40 символов.</p>
         <div class="sound-modal-actions">
           <button type="button" class="pixel-btn" id="soundNameSave" data-i18n="sound.save">СОХРАНИТЬ</button>
           <button type="button" class="pixel-btn ghost" id="soundNameCancel" data-i18n="sound.cancel">ОТМЕНА</button>
@@ -835,8 +894,7 @@
         <div class="mcp-clients" id="mcpClients"></div>
         <p class="hint" id="mcpMissing" hidden data-i18n="mcp.missing">MCP-сервер не найден в этой сборке.</p>
         <p class="hint mcp-note" data-i18n="mcp.note">
-          Приложение запущено — изменения сразу в интерфейсе; закрыто — сервер пишет в файл. Всё локально, без
-          интернета.
+          Работает локально. Агент может вносить изменения без запущенного приложения.
         </p>
       </div>
     </div>

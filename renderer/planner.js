@@ -39,6 +39,8 @@
   const toast = document.getElementById('toast');
   const toastText = document.getElementById('toastText');
   const toastUndo = document.getElementById('toastUndo');
+  const toastProgress = document.getElementById('toastProgress');
+  const motionModeSelect = document.getElementById('motionMode');
   const statsToggle = document.getElementById('statsToggle');
   const statsBody = document.getElementById('statsBody');
   const statsCard = statsToggle.closest('.stats-card');
@@ -83,7 +85,6 @@
   const openPlannerToggle = document.getElementById('openPlannerToggle');
   const exportBtn = document.getElementById('exportBtn');
   const importBtn = document.getElementById('importBtn');
-  const openDataBtn = document.getElementById('openDataBtn');
   const exportSettingsBtn = document.getElementById('exportSettingsBtn');
   const importSettingsBtn = document.getElementById('importSettingsBtn');
   const exportIcsBtn = document.getElementById('exportIcsBtn');
@@ -172,6 +173,7 @@
   let selectedDate = todayString();
   let view = 'day';
   let editingId = null;
+  let pendingEditTaskId = null;
   let dragTaskId = null;
   let searchQuery = '';
   let searchFilter = 'all';
@@ -208,10 +210,217 @@
   let bulkTaskDrag = null;
   const selectedTaskIds = new Set();
 
+  const MOTION_MODES = ['system', 'minimal', 'off'];
+  const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let motionMode = 'system';
+  try {
+    const storedMotion = localStorage.getItem('gonow-motion');
+    if (MOTION_MODES.includes(storedMotion)) motionMode = storedMotion;
+  } catch (err) {
+    // ignore storage errors
+  }
+  document.documentElement.dataset.motion = motionMode;
+
+  const VIEW_ORDER = { day: 0, week: 1, month: 2 };
+  let hasRenderedDay = false;
+  let pendingFlipRects = null;
+  let pendingViewMotion = null;
+  let toastDeadline = 0;
+  let toastRemaining = 3000;
+  const seenTaskIds = new Set();
+  const seenOverdueIds = new Set();
+
+  function motionAllowed() {
+    return motionMode !== 'off' && !(motionMode === 'system' && motionQuery.matches);
+  }
+
+  function fullMotionAllowed() {
+    return motionAllowed() && motionMode !== 'minimal';
+  }
+
+  function setMotionMode(mode) {
+    motionMode = MOTION_MODES.includes(mode) ? mode : 'system';
+    document.documentElement.dataset.motion = motionMode;
+    if (motionModeSelect) motionModeSelect.value = motionMode;
+    try {
+      localStorage.setItem('gonow-motion', motionMode);
+    } catch (err) {
+      // ignore storage errors
+    }
+  }
+
+  function wait(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  function captureListRects(container) {
+    const rects = new Map();
+    if (!container) return rects;
+    container.querySelectorAll('[data-id]').forEach((node) => {
+      rects.set(node.dataset.id, node.getBoundingClientRect());
+    });
+    return rects;
+  }
+
+  function playFlip(container, rects) {
+    if (!container || !rects || !motionAllowed() || typeof Element.prototype.animate !== 'function') return;
+    container.querySelectorAll('[data-id]').forEach((node) => {
+      const old = rects.get(node.dataset.id);
+      if (!old) return;
+      const next = node.getBoundingClientRect();
+      const dx = old.left - next.left;
+      const dy = old.top - next.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      node.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }], {
+        duration: 190,
+        easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+      });
+    });
+  }
+
+  function hideWithMotion(element, after) {
+    if (!element) {
+      if (after) after();
+      return;
+    }
+    const finish = () => {
+      element.classList.remove('is-closing');
+      element.hidden = true;
+      if (after) after();
+    };
+    if (element.hidden) {
+      finish();
+      return;
+    }
+    if (!motionAllowed() || typeof Element.prototype.animate !== 'function') {
+      finish();
+      return;
+    }
+    if (element.classList.contains('is-closing')) return;
+    element.classList.add('is-closing');
+    element._hideToken = (element._hideToken || 0) + 1;
+    const token = element._hideToken;
+    setTimeout(() => {
+      if (element._hideToken !== token) return;
+      finish();
+    }, 130);
+  }
+
+  function showOverlay(element) {
+    if (!element) return;
+    element._hideToken = (element._hideToken || 0) + 1;
+    element.classList.remove('is-closing');
+    element.hidden = false;
+  }
+
+  function toggleCollapsible(body, open) {
+    if (!body) return;
+    if (open === !body.hidden && !body.getAnimations().length) return;
+    if (!motionAllowed() || typeof Element.prototype.animate !== 'function') {
+      body.hidden = !open;
+      return;
+    }
+    body.getAnimations().forEach((animation) => animation.cancel());
+    if (open) {
+      body.hidden = false;
+      const height = body.scrollHeight;
+      body.style.overflow = 'hidden';
+      const animation = body.animate(
+        [
+          { height: '0px', opacity: 0 },
+          { height: `${height}px`, opacity: 1 }
+        ],
+        { duration: 90, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
+      );
+      const clear = () => {
+        body.style.overflow = '';
+        body.style.height = '';
+      };
+      animation.onfinish = clear;
+      animation.oncancel = clear;
+    } else {
+      const height = body.scrollHeight;
+      body.style.height = `${height}px`;
+      body.style.overflow = 'hidden';
+      const animation = body.animate(
+        [
+          { height: `${height}px`, opacity: 1 },
+          { height: '0px', opacity: 0 }
+        ],
+        { duration: 70, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
+      );
+      animation.onfinish = () => {
+        body.hidden = true;
+        body.style.height = '';
+        body.style.overflow = '';
+      };
+    }
+  }
+
+  function spawnPixelBurst(anchor) {
+    if (!fullMotionAllowed() || !anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const colors = ['var(--pink-deep)', 'var(--rose)', 'var(--peach-deep)', 'var(--overdue-color, #d97706)'];
+    for (let index = 0; index < 10; index += 1) {
+      const spark = document.createElement('span');
+      spark.className = 'pixel-spark';
+      spark.style.left = `${x}px`;
+      spark.style.top = `${y}px`;
+      spark.style.background = colors[index % colors.length];
+      const angle = (Math.PI * 2 * index) / 10 + Math.random() * 0.3;
+      const distance = 22 + Math.random() * 18;
+      spark.style.setProperty('--dx', `${Math.round(Math.cos(angle) * distance)}px`);
+      spark.style.setProperty('--dy', `${Math.round(Math.sin(angle) * distance)}px`);
+      document.body.appendChild(spark);
+      setTimeout(() => spark.remove(), 450);
+    }
+  }
+
+  function spawnPaperPlane(anchor) {
+    if (!fullMotionAllowed() || !anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    const plane = document.createElement('span');
+    plane.className = 'paper-plane';
+    plane.style.left = `${rect.left + rect.width / 2}px`;
+    plane.style.top = `${rect.top + rect.height / 2}px`;
+    document.body.appendChild(plane);
+    setTimeout(() => plane.remove(), 450);
+  }
+
+  function animateCount(element, target) {
+    if (!element) return;
+    const next = Number(target) || 0;
+    const previous = Number(element.dataset.value ?? element.textContent) || 0;
+    element.dataset.value = String(next);
+    if (!motionAllowed() || previous === next) {
+      element.textContent = String(next);
+      return;
+    }
+    element.classList.remove('stat-pop');
+    void element.offsetWidth;
+    element.classList.add('stat-pop');
+    const started = performance.now();
+    const step = (now) => {
+      const progress = Math.min(1, (now - started) / 320);
+      element.textContent = String(Math.round(previous + (next - previous) * progress));
+      if (progress < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
   function hideToast() {
     clearTimeout(toastTimer);
     toast.hidden = true;
+    toast.classList.remove('toast-update');
     toastAction = null;
+  }
+
+  function scheduleToastHide(ms) {
+    clearTimeout(toastTimer);
+    toastDeadline = Date.now() + ms;
+    toastTimer = setTimeout(hideToast, ms);
   }
 
   function showToast(message, action) {
@@ -220,8 +429,27 @@
     toastAction = action || null;
     toastUndo.hidden = !toastAction;
     toast.hidden = false;
-    toastTimer = setTimeout(hideToast, 6000);
+    toast.classList.remove('toast-update');
+    void toast.offsetWidth;
+    toast.classList.add('toast-update');
+    if (toastProgress) {
+      toastProgress.style.animation = 'none';
+      void toastProgress.offsetWidth;
+      toastProgress.style.animation = '';
+    }
+    toastRemaining = 3000;
+    scheduleToastHide(3000);
   }
+
+  toast.addEventListener('mouseenter', () => {
+    if (toast.hidden) return;
+    toastRemaining = Math.max(0, toastDeadline - Date.now());
+    clearTimeout(toastTimer);
+  });
+  toast.addEventListener('mouseleave', () => {
+    if (toast.hidden) return;
+    scheduleToastHide(toastRemaining);
+  });
 
   toastUndo.addEventListener('click', async () => {
     const action = toastAction;
@@ -323,6 +551,7 @@
       collectTags();
       renderStats();
       render();
+      applyPendingEditTask();
     })();
     try {
       await refreshInFlight;
@@ -335,6 +564,30 @@
         refresh();
       }
     }
+  }
+
+  function openTaskForEdit(taskId) {
+    if (!taskId) return false;
+    const task = allTasks.find((item) => item.id === taskId) || archivedTasks.find((item) => item.id === taskId);
+    if (!task) return false;
+    pendingEditTaskId = null;
+    clearSearch();
+    view = 'day';
+    if (task.date) selectedDate = task.date;
+    render();
+    startEdit(task);
+    return true;
+  }
+
+  function applyPendingEditTask() {
+    if (!pendingEditTaskId) return;
+    openTaskForEdit(pendingEditTaskId);
+  }
+
+  function requestTaskEdit(taskId) {
+    if (!taskId) return;
+    pendingEditTaskId = String(taskId);
+    openTaskForEdit(pendingEditTaskId);
   }
 
   function doneDateKey(task) {
@@ -360,12 +613,12 @@
       weekCount += count;
       days.push({ key, count });
     }
-    statToday.textContent = String(todayCount);
-    statWeek.textContent = String(weekCount);
+    animateCount(statToday, todayCount);
+    animateCount(statWeek, weekCount);
 
     statsChart.replaceChildren();
     const max = Math.max(1, ...days.map((day) => day.count));
-    for (const day of days) {
+    for (const [dayIndex, day] of days.entries()) {
       const bar = document.createElement('div');
       bar.className = 'stats-bar';
       bar.title = `${formatGroupDate(day.key)}: ${day.count}`;
@@ -375,6 +628,7 @@
       const fill = document.createElement('div');
       fill.className = 'stats-bar-fill';
       fill.style.height = `${Math.round((day.count / max) * 100)}%`;
+      fill.style.setProperty('--bar-i', String(dayIndex));
       track.appendChild(fill);
 
       const label = document.createElement('span');
@@ -701,8 +955,21 @@
     });
   }
 
+  function playViewMotion(target) {
+    if (!pendingViewMotion || !target) return;
+    const direction = pendingViewMotion;
+    pendingViewMotion = null;
+    if (!motionAllowed()) return;
+    target.classList.remove('day-view-motion', 'view-in-prev');
+    void target.offsetWidth;
+    target.classList.add('day-view-motion');
+    if (direction === 'prev') target.classList.add('view-in-prev');
+    setTimeout(() => target.classList.remove('day-view-motion', 'view-in-prev'), 320);
+  }
+
   function render() {
     const viewState = captureViewState();
+    let activeSection = searchView;
     if (isSearchActive()) {
       dayView.hidden = true;
       weekView.hidden = true;
@@ -716,18 +983,22 @@
         weekView.hidden = true;
         monthView.hidden = true;
         renderDay();
+        activeSection = dayView;
       } else if (view === 'week') {
         dayView.hidden = true;
         weekView.hidden = false;
         monthView.hidden = true;
         renderWeek();
+        activeSection = weekView;
       } else {
         dayView.hidden = true;
         weekView.hidden = true;
         monthView.hidden = false;
         renderMonth();
+        activeSection = monthView;
       }
     }
+    playViewMotion(activeSection);
     for (const tab of [tabDay, tabWeek, tabMonth]) {
       const active = !isSearchActive() && view === tab.dataset.view;
       tab.classList.toggle('active', active);
@@ -1117,13 +1388,30 @@
     const done = tasks.filter((task) => task.done).length;
     dayStats.textContent = tasks.length ? t('day.stats', { done, total: tasks.length }) : '';
 
+    const oldRects = pendingFlipRects || (motionAllowed() ? captureListRects(dayList) : null);
+    pendingFlipRects = null;
     const dayFrag = document.createDocumentFragment();
     for (const task of tasks) dayFrag.appendChild(buildDayRow(task, { draggable: true }));
     dayList.replaceChildren(dayFrag);
+    if (hasRenderedDay && motionAllowed()) playFlip(dayList, oldRects);
+    dayList.querySelectorAll('.day-item[data-id]').forEach((row) => {
+      const id = row.dataset.id;
+      if (hasRenderedDay && !seenTaskIds.has(id)) {
+        row.classList.add('task-new');
+        row.scrollIntoView({ block: 'nearest', behavior: fullMotionAllowed() ? 'smooth' : 'auto' });
+      }
+      seenTaskIds.add(id);
+    });
 
     const overdueFrag = document.createDocumentFragment();
     for (const task of overdueTasks) overdueFrag.appendChild(buildDayRow(task, { overdue: true }));
     overdueList.replaceChildren(overdueFrag);
+    overdueList.querySelectorAll('.day-item[data-id]').forEach((row) => {
+      const id = row.dataset.id;
+      if (hasRenderedDay && !seenOverdueIds.has(id)) row.classList.add('overdue-pulse');
+      seenOverdueIds.add(id);
+    });
+    hasRenderedDay = true;
     overdueWrap.hidden = overdueTasks.length === 0;
 
     const noDueFrag = document.createDocumentFragment();
@@ -1191,6 +1479,13 @@
     check.setAttribute('aria-label', check.title);
     check.addEventListener('click', async () => {
       check.disabled = true;
+      if (!task.done) {
+        spawnPixelBurst(check);
+        if (motionAllowed()) {
+          li.classList.add('task-completing');
+          await wait(160);
+        }
+      }
       await api.toggleTask(task.id, !task.done);
       if (task.done) {
         showToast(t('toast.restored', { title: task.title }), async () => {
@@ -1420,6 +1715,7 @@
     const targetIndex = ids.indexOf(targetId);
     if (targetIndex < 0) return;
     ids.splice(before ? targetIndex : targetIndex + 1, 0, sourceId);
+    pendingFlipRects = motionAllowed() ? captureListRects(dayList) : null;
     await Promise.all(ids.map((id, index) => api.updateTask(id, { order: index })));
   }
 
@@ -1709,11 +2005,15 @@
 
   function setView(nextView) {
     clearSearch();
+    const fromOrder = VIEW_ORDER[view] ?? 0;
+    const nextOrder = VIEW_ORDER[nextView] ?? 0;
     view = nextView;
+    pendingViewMotion = nextOrder >= fromOrder ? 'next' : 'prev';
     render();
   }
 
   function navigate(days) {
+    pendingViewMotion = days >= 0 ? 'next' : 'prev';
     if (view === 'month') selectedDate = shiftMonth(selectedDate, days);
     else selectedDate = addDays(selectedDate, view === 'week' ? days * 7 : days);
     render();
@@ -1877,6 +2177,7 @@
     if (!doneTasks.length) return;
     if (!window.confirm(t('search.clearDoneConfirm', { count: doneTasks.length }))) return;
     await api.archiveDone(0);
+    spawnPaperPlane(clearDoneBtn);
     showToast(t('toast.archivedCount', { count: doneTasks.length }), async () => {
       await api.unarchiveMany(doneTasks.map((task) => task.id));
     });
@@ -2231,7 +2532,15 @@
     });
   }
 
-  openDataBtn.addEventListener('click', () => api.openDataFolder());
+  document.querySelectorAll('.data-group-toggle').forEach((toggle) => {
+    toggle.addEventListener('click', () => {
+      const body = document.getElementById(toggle.getAttribute('aria-controls'));
+      if (!body) return;
+      const open = body.hidden;
+      toggleCollapsible(body, open);
+      toggle.setAttribute('aria-expanded', String(open));
+    });
+  });
 
   if (exportSettingsBtn) {
     exportSettingsBtn.addEventListener('click', async () => {
@@ -2863,11 +3172,15 @@
   loadOverdue();
   loadSnoozePresets();
   loadAppearance();
+  if (motionModeSelect) {
+    motionModeSelect.value = motionMode;
+    motionModeSelect.addEventListener('change', () => setMotionMode(motionModeSelect.value));
+  }
   loadSound();
   scheduleOverdueTick();
   refresh();
 
-  const THEME_VALUES = ['peach', 'mint', 'sky', 'lavender', 'night', 'mono', 'warm', 'ocean', 'garden'];
+  const THEME_VALUES = ['warm', 'peach', 'garden', 'mint', 'sky', 'lavender', 'night', 'ocean', 'mono'];
 
   function closeThemeMenu() {
     if (!themeMenu) return;
@@ -2914,10 +3227,27 @@
 
   function applyTheme(theme) {
     const value = theme || 'peach';
-    document.documentElement.dataset.theme = value;
-    if (themeSelectDot) themeSelectDot.dataset.theme = value;
-    if (themeSelectLabel) themeSelectLabel.textContent = t(`theme.${value}`);
-    renderThemeMenu();
+    const apply = () => {
+      document.documentElement.dataset.theme = value;
+      if (themeSelectDot) themeSelectDot.dataset.theme = value;
+      if (themeSelectLabel) themeSelectLabel.textContent = t(`theme.${value}`);
+      renderThemeMenu();
+    };
+    const previous = document.documentElement.dataset.theme;
+    if (previous && previous !== value && motionAllowed() && typeof document.startViewTransition === 'function') {
+      try {
+        const transition = document.startViewTransition(apply);
+        if (transition.ready && typeof transition.ready.catch === 'function') transition.ready.catch(() => {});
+        if (transition.updateCallbackDone && typeof transition.updateCallbackDone.catch === 'function') {
+          transition.updateCallbackDone.catch(() => {});
+        }
+        if (transition.finished && typeof transition.finished.catch === 'function') transition.finished.catch(() => {});
+      } catch (err) {
+        apply();
+      }
+    } else {
+      apply();
+    }
   }
 
   function applyLogo(dataUrl) {
@@ -3315,7 +3645,7 @@
     pendingSound = result;
     soundNameInput.value = result.suggestedName || '';
     soundNameHint.textContent = t('sound.nameHint');
-    soundNameOverlay.hidden = false;
+    showOverlay(soundNameOverlay);
     setTimeout(() => {
       soundNameInput.focus();
       soundNameInput.select();
@@ -3323,7 +3653,7 @@
   }
 
   function closeSoundName() {
-    soundNameOverlay.hidden = true;
+    hideWithMotion(soundNameOverlay);
     pendingSound = null;
     soundNameInput.value = '';
     const previous = lastFocusedBeforeSoundName;
@@ -3491,7 +3821,7 @@
   });
 
   function setSettingsOpen(open) {
-    settingsBody.hidden = !open;
+    toggleCollapsible(settingsBody, open);
     settingsToggle.setAttribute('aria-expanded', String(open));
     settingsCard.classList.toggle('open', open);
     if (!open) closeThemeMenu();
@@ -3506,7 +3836,7 @@
   setSettingsOpen(false);
 
   function setStatsOpen(open) {
-    statsBody.hidden = !open;
+    toggleCollapsible(statsBody, open);
     statsToggle.setAttribute('aria-expanded', String(open));
     statsCard.classList.toggle('open', open);
   }
@@ -3634,11 +3964,11 @@
         mcpClients.querySelectorAll('.mcp-client').forEach((item) => {
           item.classList.remove('open');
           const itemBody = item.querySelector('.mcp-client-body');
-          if (itemBody) itemBody.hidden = true;
+          if (itemBody && !itemBody.hidden) toggleCollapsible(itemBody, false);
         });
         if (willOpen) {
           row.classList.add('open');
-          body.hidden = false;
+          toggleCollapsible(body, true);
         }
       });
 
@@ -3652,7 +3982,7 @@
 
   async function openMcpPanel() {
     lastFocusedBeforeMcp = document.activeElement;
-    mcpOverlay.hidden = false;
+    showOverlay(mcpOverlay);
     mcpOpen = true;
     try {
       mcpInfo = await api.getMcpInfo();
@@ -3664,7 +3994,7 @@
   }
 
   function closeMcpPanel() {
-    mcpOverlay.hidden = true;
+    hideWithMotion(mcpOverlay);
     mcpOpen = false;
     if (lastFocusedBeforeMcp && typeof lastFocusedBeforeMcp.focus === 'function') {
       lastFocusedBeforeMcp.focus();
@@ -3950,6 +4280,7 @@
     paletteResults.forEach((command, index) => {
       const item = document.createElement('li');
       item.className = 'palette-item';
+      item.style.setProperty('--i', String(Math.min(index, 12)));
       item.id = `palette-option-${index}`;
       item.setAttribute('role', 'option');
       item.setAttribute('aria-selected', 'false');
@@ -3974,7 +4305,7 @@
     if (mcpOpen) closeMcpPanel();
     lastFocusedBeforePalette = document.activeElement;
     paletteOpen = true;
-    paletteOverlay.hidden = false;
+    showOverlay(paletteOverlay);
     paletteInput.value = '';
     paletteInput.setAttribute('aria-expanded', 'true');
     renderPalette();
@@ -3984,7 +4315,7 @@
   function closePalette() {
     if (!paletteOpen) return;
     paletteOpen = false;
-    paletteOverlay.hidden = true;
+    hideWithMotion(paletteOverlay);
     paletteInput.setAttribute('aria-expanded', 'false');
     paletteInput.setAttribute('aria-activedescendant', '');
     paletteInput.value = '';
@@ -4388,6 +4719,7 @@
   });
 
   api.onThemeChanged((theme) => applyTheme(theme));
+  if (api.onEditTask) api.onEditTask((taskId) => requestTaskEdit(taskId));
 
   api.getTheme().then((theme) => applyTheme(theme));
   api.getLogo().then((logo) => applyLogo(logo));

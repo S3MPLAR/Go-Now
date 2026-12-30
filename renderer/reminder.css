@@ -19,10 +19,6 @@ body {
   animation: slide-in 0.24s var(--ease-out) both;
 }
 
-.reminder-card.leaving {
-  animation: slide-out 0.16s var(--ease-pixel) both;
-}
-
 @keyframes slide-in {
   from {
     transform: translateX(64px);
@@ -31,17 +27,6 @@ body {
   to {
     transform: translateX(0);
     opacity: 1;
-  }
-}
-
-@keyframes slide-out {
-  from {
-    transform: translateX(0);
-    opacity: 1;
-  }
-  to {
-    transform: translateX(72px);
-    opacity: 0;
   }
 }
 
@@ -174,7 +159,7 @@ body {
 }
 
 .snooze-panel:not([hidden]) {
-  animation: panel-in var(--motion-base) var(--ease-pixel) both;
+  animation: none;
 }
 
 .snooze-head {

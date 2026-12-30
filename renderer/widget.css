@@ -432,3 +432,26 @@ body {
 #addInput::placeholder {
   font-family: var(--font-custom, var(--font-display));
 }
+
+.task {
+  transition:
+    transform var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) linear,
+    opacity var(--motion-fast) linear;
+}
+
+.task:active {
+  transform: scale(0.985);
+}
+
+.task.done .checkbox.checked::after {
+  animation: check-pop 100ms var(--ease-pixel) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task,
+  .task:active {
+    transition: none;
+    transform: none;
+  }
+}

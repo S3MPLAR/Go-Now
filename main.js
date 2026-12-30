@@ -55,6 +55,8 @@ const WIDGET_MAX_WIDTH = 640;
 const WIDGET_MIN_HEIGHT = 300;
 const WIDGET_MAX_HEIGHT = 1000;
 const WIDGET_MIN_VISIBLE = 40;
+const APP_USER_MODEL_ID = 'com.gonow.app';
+const DEV_APP_USER_MODEL_ID = 'com.gonow.app.dev';
 
 function windowIconPath() {
   if (process.platform === 'win32') {
@@ -367,6 +369,7 @@ let quickWin = null;
 let quickHotkeyRegistered = false;
 let quickPendingShow = false;
 let plannerWin = null;
+let pendingPlannerTaskId = null;
 let reminderWin = null;
 let tray = null;
 let quitting = false;
@@ -388,7 +391,9 @@ let manualUpdateCheck = false;
 let updateState = { status: 'idle', version: null, percent: null };
 const reminderQueue = [];
 
-if (process.platform === 'win32') app.setAppUserModelId('com.gonow.app');
+if (process.platform === 'win32') {
+  app.setAppUserModelId(app.isPackaged ? APP_USER_MODEL_ID : DEV_APP_USER_MODEL_ID);
+}
 
 const gotLock = NO_LOCK || app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -1261,12 +1266,21 @@ function createWidget() {
   logConsole(widgetWin, 'widget');
 }
 
-function openPlanner() {
+function sendPendingPlannerEdit() {
+  if (!pendingPlannerTaskId || !plannerWin || plannerWin.isDestroyed()) return;
+  const taskId = pendingPlannerTaskId;
+  pendingPlannerTaskId = null;
+  plannerWin.webContents.send('planner:edit-task', taskId);
+}
+
+function openPlanner(taskId) {
+  if (taskId) pendingPlannerTaskId = String(taskId);
   if (plannerWin) {
     if (!SMOKE) {
       plannerWin.show();
       plannerWin.focus();
     }
+    if (!plannerWin.webContents.isLoading()) sendPendingPlannerEdit();
     return;
   }
   plannerWin = new BrowserWindow({
@@ -1303,6 +1317,7 @@ function openPlanner() {
     debugLog('planner did-finish-load');
     captureWindow(plannerWin, 'shot-planner.png');
     if (!SMOKE) plannerWin.show();
+    sendPendingPlannerEdit();
     if (DEBUG && process.env.PP_SETTINGS === '1') {
       setTimeout(() => {
         if (plannerWin && !plannerWin.isDestroyed()) {
@@ -2376,8 +2391,43 @@ async function promptUpdateInstall(info) {
   }
 }
 
+function cleanupConflictingElectronShortcut() {
+  if (!app.isPackaged || process.platform !== 'win32') return false;
+  const programs = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs');
+  let entries;
+  try {
+    entries = fs.readdirSync(programs).filter((name) => name.toLowerCase().endsWith('.lnk'));
+  } catch {
+    return false;
+  }
+  const currentExe = path.resolve(process.execPath).toLowerCase();
+  const devElectronSuffix = `${path.sep}node_modules${path.sep}electron${path.sep}dist${path.sep}electron.exe`;
+  let removed = false;
+  for (const name of entries) {
+    const shortcut = path.join(programs, name);
+    try {
+      const details = shell.readShortcutLink(shortcut);
+      if (String(details.appUserModelId || '').toLowerCase() !== APP_USER_MODEL_ID.toLowerCase()) continue;
+      const target = details.target ? path.resolve(details.target).toLowerCase() : '';
+      if (!target || target === currentExe || !target.endsWith(devElectronSuffix)) continue;
+      fs.unlinkSync(shortcut);
+      removed = true;
+      debugLog(`removed conflicting Electron shortcut: ${shortcut}`);
+    } catch (err) {
+      debugLog(`shortcut cleanup skipped ${name}: ${err.message}`);
+    }
+  }
+  return removed;
+}
+
 function refreshIconsAfterUpdate() {
   if (!app.isPackaged || process.platform !== 'win32') return;
+  let changed = false;
+  try {
+    if (cleanupConflictingElectronShortcut()) changed = true;
+  } catch (err) {
+    debugLog(`conflicting shortcut cleanup failed: ${err.message}`);
+  }
   try {
     const marker = path.join(app.getPath('userData'), '.last-version');
     const version = app.getVersion();
@@ -2392,32 +2442,45 @@ function refreshIconsAfterUpdate() {
     } catch (err) {
       debugLog(`version marker write failed: ${err.message}`);
     }
-    if (!previous || previous === version) return;
-    const exe = process.execPath;
-    const shortcuts = [
-      path.join(app.getPath('desktop'), 'Go, Now!.lnk'),
-      path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Go, Now!.lnk')
-    ];
-    for (const shortcut of shortcuts) {
-      if (!fs.existsSync(shortcut)) continue;
-      try {
-        shell.writeShortcutLink(shortcut, 'update', {
-          target: exe,
-          icon: exe,
-          iconIndex: 0,
-          appUserModelId: 'com.gonow.app'
-        });
-      } catch (err) {
-        debugLog(`shortcut icon refresh failed: ${err.message}`);
+    if (previous !== version) {
+      const exe = process.execPath;
+      const shortcuts = [
+        path.join(app.getPath('desktop'), 'Go, Now!.lnk'),
+        path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Go, Now!.lnk'),
+        path.join(
+          app.getPath('appData'),
+          'Microsoft',
+          'Internet Explorer',
+          'Quick Launch',
+          'User Pinned',
+          'TaskBar',
+          'Go, Now!.lnk'
+        )
+      ];
+      for (const shortcut of shortcuts) {
+        if (!fs.existsSync(shortcut)) continue;
+        try {
+          const written = shell.writeShortcutLink(shortcut, 'update', {
+            target: exe,
+            icon: exe,
+            iconIndex: 0,
+            appUserModelId: APP_USER_MODEL_ID
+          });
+          if (written) changed = true;
+        } catch (err) {
+          debugLog(`shortcut icon refresh failed: ${err.message}`);
+        }
       }
     }
-    setTimeout(() => {
-      try {
-        require('./src/win32').refreshShellIcons();
-      } catch (err) {
-        debugLog(`shell icon refresh failed: ${err.message}`);
-      }
-    }, 1200);
+    if (changed) {
+      setTimeout(() => {
+        try {
+          require('./src/win32').refreshShellIcons();
+        } catch (err) {
+          debugLog(`shell icon refresh failed: ${err.message}`);
+        }
+      }, 1200);
+    }
   } catch (err) {
     debugLog(`update icon refresh failed: ${err.message}`);
   }
@@ -2981,8 +3044,8 @@ function registerIpc() {
     return store.listTasks();
   });
 
-  ipcMain.handle('planner:open', () => {
-    openPlanner();
+  ipcMain.handle('planner:open', (_event, taskId) => {
+    openPlanner(taskId);
   });
 
   ipcMain.handle('planner:minimize', () => {
