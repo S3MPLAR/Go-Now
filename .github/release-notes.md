@@ -1,22 +1,21 @@
-# Go, Now! 2.6.0
+# Go, Now! 2.7.0
 
 Пиксельный планер задач с виджетом на рабочем столе для Windows, Linux и macOS.
 
 ## Что нового
 
-- **Месячный вид:** календарная сетка месяца, перетаскивание задач между днями, двойной клик по пустому дню открывает форму с этой датой, клик по числу открывает день. Виды переключаются клавишами `1`/`2`/`3`, переход к сегодня — `T`.
-- **Шаблоны задач:** сохраняйте до 30 шаблонов из формы дела (название, заметка, время, повтор, важность и теги), применяйте их одним выбором и удаляйте; любую задачу можно дублировать.
-- **Сохранённые поиски:** сохраняйте запрос, фильтр и тег и выбирайте их в выпадающем списке при вводе в строку поиска; записи можно удалять, кнопка сохранения находится рядом со строкой поиска.
-- **Экспорт и импорт настроек:** сохраняйте настройки приложения в JSON и переносите их на другое устройство; задачи при этом не меняются.
-- **Темы:** единый выпадающий список тем с цветовыми точками; добавлены «Тёплый минимализм», «Ночной океан» и «Свежий сад» — всего девять тем.
-- **Надёжность и доступность:** блокировка файла данных, защита MCP от записи при работающем приложении, клавиатурная навигация и ARIA-атрибуты для видов и задач.
+- **Анимации:** единая система плавного движения с настройкой «Анимации: как в системе / минимальные / выключены». Анимированы панели, аккордеоны, списки, drag&drop, переходы день/неделя/месяц, смена темы и командная палитра; добавлены анимации выполнения и добавления задач, прогресс-бар тоста и пиксельные эффекты.
+- **Открытие задачи из напоминания:** кнопка «Открыть» и двойной клик по карточке открывают планер сразу в режиме редактирования нужной задачи — выбирается её дата и дневной вид. Лишние анимации при нажатии «Отложить» убраны.
+- **Настройки «Данные»:** раздел разбит на группы «Данные из задач», «Данные из настроек» и «Данные из/для календарей»; ICS-экспорт подписан «ЭКСПОРТ ICS»; кнопка «Папка» убрана, подсказки сокращены.
+- **Интерфейс:** порядок тем от тёплых к холодным, исправленный знак «−» у раскрытой статистики, тост отмены на 3 секунды.
+- **Windows:** исправлен конфликт dev-ярлыка Electron с AppUserModelID приложения — иконка и имя Go, Now! стабильно отображаются в панели задач, ярлыки обновляются после обновления.
 
 ## Установка
 
 ### Windows 10/11 (x64)
 
-- `gonow-2.6.0-setup.exe` — установщик для текущего пользователя, без прав администратора.
-- `gonow-2.6.0-portable.exe` — портативная версия.
+- `gonow-2.7.0-setup.exe` — установщик для текущего пользователя, без прав администратора.
+- `gonow-2.7.0-portable.exe` — портативная версия.
 
 ### Linux (x64)
 
@@ -42,16 +41,18 @@
 
 ---
 
-# Go, Now! 2.6.0 (English)
+# Go, Now! 2.7.0 (English)
 
 A pixel-art task planner with a desktop widget for Windows, Linux and macOS.
 
-**Highlights:** month view with drag-and-drop between days and keyboard shortcuts
-`1`/`2`/`3` and `T`; task templates (up to 30) and task duplication; saved searches
-in a search dropdown; settings export/import in JSON; a unified theme picker with
-nine palettes including Warm minimalism, Night ocean and Fresh garden; data-lock
-and MCP write-guard reliability improvements plus keyboard/ARIA accessibility
-updates.
+**Highlights:** a unified motion system with a System / Minimal / Off animation
+setting; animated panels, accordions, lists, drag-and-drop, day/week/month
+transitions, theme switching and command palette; task enter/complete animations,
+toast progress bar and pixel effects. The reminder "Open" button and double-click
+now open the planner directly in task edit mode. The Data section is split into
+Task data, Settings data and Calendar data groups; the Folder button is removed
+and hints are shorter. Toast undo timeout is now 3 seconds. Windows taskbar
+icon/shortcut conflict with the dev Electron shortcut is fixed.
 
 **Install:** download the asset for your platform above. Builds are unsigned; on
 first launch use SmartScreen “More info → Run anyway” or Gatekeeper right-click →

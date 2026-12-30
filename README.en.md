@@ -4,9 +4,9 @@ A pixel-art task planner with a desktop widget for Windows, macOS and Linux.
 Retro pixel graphics, nine color themes, Russian and English UI, local-only data,
 and optional AI-assistant integration via MCP.
 
-Version 2.6.0 · Windows 10/11 (x64), macOS (x64 / arm64), Linux (x64) · MIT
+Version 2.7.0 · Windows 10/11 (x64), macOS (x64 / arm64), Linux (x64) · MIT
 
-**Download:** [Windows installer 2.6.0](https://github.com/S3MPLAR/Go-Now/releases/download/v2.6.0/gonow-2.6.0-setup.exe) · [Windows portable](https://github.com/S3MPLAR/Go-Now/releases/download/v2.6.0/gonow-2.6.0-portable.exe) · [all builds and releases](https://github.com/S3MPLAR/Go-Now/releases/latest)
+**Download:** [Windows installer 2.7.0](https://github.com/S3MPLAR/Go-Now/releases/download/v2.7.0/gonow-2.7.0-setup.exe) · [Windows portable](https://github.com/S3MPLAR/Go-Now/releases/download/v2.7.0/gonow-2.7.0-portable.exe) · [all builds and releases](https://github.com/S3MPLAR/Go-Now/releases/latest)
 
 Support the project: [Boosty](https://boosty.to/anc/donate)
 
@@ -63,13 +63,16 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
   sweeping with the left mouse button and apply Complete, Reopen, Move to today or
   Delete. Selected tasks can be dragged with the left mouse button onto any weekday
   in the week view.
+- **Animations** — a unified motion system with a System / Minimal / Off setting:
+  smooth panels, lists, drag-and-drop and view transitions, task enter/complete
+  animations, toast progress bar and pixel effects.
 - **Undo** — deleting, completing, archiving, restoring and clearing the archive
-  show a 6-second toast with an Undo button.
+  show a 3-second toast with an Undo button.
 - **Statistics** — done today, last 7 days and a day streak; a mini bar chart in
   the side panel.
 - **Data safety** — atomic file writes, daily backups in `backups/` (7 kept),
   recovery from `.bak` on corrupt JSON, and optional auto-archiving of completed
-  tasks (off by default). The Folder button opens the data directory.
+  tasks (off by default).
 - **Task flags** — in the planner form: "zzz" (no reminder: the date is kept,
   the reminder sound is muted), "!" (important tag and priority), and the snail
   icon (no due date: no date, time or repeat — the task goes to "No due date").
@@ -87,23 +90,26 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
 - **Export / import** — export tasks to JSON, ICS, CSV and Markdown; import JSON
   and ICS in settings (import replaces the list after confirmation). Settings can
   also be exported and imported as a separate JSON file without touching tasks.
+  The Data section is split into Task data, Settings data and Calendar data
+  groups.
 - **Repeats** — daily, weekly, monthly, weekdays, or every N days: completing a
   task creates the next one. Unchecking removes the auto-created copy.
 - **Reminders** — a compact popup with a configurable notification sound: task
-  title, note, clickable links. "Open", "Done" and "Snooze" buttons: one preset
-  snoozes immediately, several presets open a choice popup; up to 8 presets are
-  configurable in settings. Auto-snooze after a minute; double-click the card to
-  open the planner.
+  title, note, clickable links. "Open", "Done" and "Snooze" buttons: "Open" opens
+  the task in the planner directly in edit mode; one preset snoozes immediately,
+  several presets open a choice popup; up to 8 presets are configurable in
+  settings. Auto-snooze after a minute; double-click the card also opens the task
+  in the editor.
 - **Auto-update** — checks GitHub Releases on launch and every 6 hours, downloads
   in the background and offers a restart; "Check for updates" is available in the
   tray menu and settings.
 - **Tray and autostart** — the app minimizes to the tray; autostart with Windows
   (enabled after installation).
-- **Themes** — nine palettes: Peach (default), Mint, Sky, Lavender, Night,
-  Monochrome, Warm minimalism, Night ocean and Fresh garden, selected from a
-  dropdown. Applied to the planner, widget and reminders. You can also pick a
-  system font for task titles, notes and tags and adjust the opacity of the widget
-  and quick-add window.
+- **Themes** — nine palettes: Warm minimalism, Peach (default), Fresh garden, Mint,
+  Sky, Lavender, Night, Night ocean and Monochrome, selected from a dropdown.
+  Applied to the planner, widget and reminders. You can also pick a system font
+  for task titles, notes and tags and adjust the opacity of the widget and
+  quick-add window.
 - **Custom logo** — PNG/JPG/WebP: the image is copied to the data folder and
   replaces the logo in the planner header; Reset restores the default.
 - **Notification sound** — 6 built-in options and up to 5 custom
@@ -131,7 +137,7 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
 
 **Windows 10/11 (x64)**
 
-1. Download `gonow-2.6.0-setup.exe` (installer) or `gonow-2.6.0-portable.exe`
+1. Download `gonow-2.7.0-setup.exe` (installer) or `gonow-2.7.0-portable.exe`
    (portable, no installation).
 2. Run it. The installer installs per-user (no administrator rights) and creates
    desktop and Start menu shortcuts.
@@ -139,12 +145,12 @@ Support the project: [Boosty](https://boosty.to/anc/donate)
 
 **Linux (x64)**
 
-- AppImage: `chmod +x gonow-2.6.0-linux-x86_64.AppImage`, then run it.
-- Debian/Ubuntu: `sudo apt install ./gonow-2.6.0-linux-amd64.deb`.
+- AppImage: `chmod +x gonow-2.7.0-linux-x86_64.AppImage`, then run it.
+- Debian/Ubuntu: `sudo apt install ./gonow-2.7.0-linux-amd64.deb`.
 
 **macOS (x64 / arm64, unsigned)**
 
-- `gonow-2.6.0-mac-x64.dmg` or `.zip` (Intel); `gonow-2.6.0-mac-arm64.dmg` or
+- `gonow-2.7.0-mac-x64.dmg` or `.zip` (Intel); `gonow-2.7.0-mac-arm64.dmg` or
   `.zip` (Apple Silicon).
 - Gatekeeper may block the first launch: right-click `Go, Now!.app` → Open, or
   run `xattr -cr "/Applications/Go, Now!.app"`.
